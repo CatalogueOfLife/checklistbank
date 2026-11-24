@@ -7,6 +7,7 @@ import withContext from "../../components/hoc/withContext";
 import Entry from "./Entry";
 import RelatedNames from "./RelatedNames";
 import UsageExtension from "./UsageExtension";
+import NidxDistributionMap from "./NidxDistributionMap";
 import axios from "axios";
 import config from "../../config";
 import history from "../../history";
@@ -181,36 +182,39 @@ const NameIndexKey = ({ match, addError }) => {
               key: "6",
               label: "Distribution",
               children: record && (
-                <UsageExtension
-                  nidxKey={record.nidx}
-                  endpoint="distribution"
-                  description="Geographic distributions recorded for usages of this name across all ChecklistBank datasets."
-                  columns={[
-                    {
-                      title: "Area",
-                      key: "area",
-                      render: (text, r) => r?.area?.name,
-                    },
-                    {
-                      title: "Gazetteer",
-                      key: "gazetteer",
-                      width: 120,
-                      render: (text, r) => r?.area?.gazetteer,
-                    },
-                    {
-                      title: "Establishment Means",
-                      dataIndex: "establishmentMeans",
-                      key: "establishmentMeans",
-                      width: 160,
-                    },
-                    {
-                      title: "Status",
-                      dataIndex: "threatStatus",
-                      key: "threatStatus",
-                      width: 140,
-                    },
-                  ]}
-                />
+                <>
+                  <NidxDistributionMap nidx={record.nidx} />
+                  <UsageExtension
+                    nidxKey={record.nidx}
+                    endpoint="distribution"
+                    description="Geographic distributions recorded for usages of this name across all ChecklistBank datasets."
+                    columns={[
+                      {
+                        title: "Area",
+                        key: "area",
+                        render: (text, r) => r?.area?.name,
+                      },
+                      {
+                        title: "Gazetteer",
+                        key: "gazetteer",
+                        width: 120,
+                        render: (text, r) => r?.area?.gazetteer,
+                      },
+                      {
+                        title: "Establishment Means",
+                        dataIndex: "establishmentMeans",
+                        key: "establishmentMeans",
+                        width: 160,
+                      },
+                      {
+                        title: "Status",
+                        dataIndex: "threatStatus",
+                        key: "threatStatus",
+                        width: 140,
+                      },
+                    ]}
+                  />
+                </>
               ),
             },
             {
