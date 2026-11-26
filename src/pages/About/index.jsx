@@ -52,7 +52,7 @@ const About = ({
   return (
     <Layout
       openKeys={["about"]}
-      selectedKeys={[mdFile]}
+      selectedKeys={[`about/${mdFile}`]}
       title={`About - ${mdFile}`}
     >
       <PageContent>

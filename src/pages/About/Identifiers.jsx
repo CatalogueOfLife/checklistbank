@@ -49,7 +49,7 @@ const Identifiers = ({ location }) => {
   return (
     <Layout
       openKeys={["about"]}
-      selectedKeys={["identifiers"]}
+      selectedKeys={["about/identifiers"]}
       title="About - Identifiers"
     >
       <PageContent>

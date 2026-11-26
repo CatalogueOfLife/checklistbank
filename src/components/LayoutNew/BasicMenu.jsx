@@ -123,7 +123,7 @@ const BasicMenu = (props) => {
       ),
       children: [
         {
-          key: "introduction",
+          key: "about/introduction",
           label: (
             <NavLink to={{ pathname: "/about/introduction" }}>
               <span>Introduction</span>
@@ -131,7 +131,7 @@ const BasicMenu = (props) => {
           ),
         },
         {
-          key: "contribute",
+          key: "about/contribute",
           label: (
             <NavLink to={{ pathname: "/about/contribute" }}>
               <span>Contribute</span>
@@ -139,7 +139,7 @@ const BasicMenu = (props) => {
           ),
         },
         {
-          key: "projects",
+          key: "about/projects",
           label: (
             <NavLink to={{ pathname: "/about/projects" }}>
               <span>Projects</span>
@@ -147,7 +147,7 @@ const BasicMenu = (props) => {
           ),
         },
         {
-          key: "formats",
+          key: "about/formats",
           label: (
             <NavLink to={{ pathname: "/about/formats" }}>
               <span>Formats</span>
@@ -155,7 +155,7 @@ const BasicMenu = (props) => {
           ),
         },
         {
-          key: "names",
+          key: "about/names",
           label: (
             <NavLink to={{ pathname: "/about/names" }}>
               <span>Names</span>
@@ -163,7 +163,7 @@ const BasicMenu = (props) => {
           ),
         },
         {
-          key: "identifiers",
+          key: "about/identifiers",
           label: (
             <NavLink to={{ pathname: "/about/identifiers" }}>
               <span>Identifiers</span>
@@ -171,7 +171,7 @@ const BasicMenu = (props) => {
           ),
         },
         {
-          key: "API",
+          key: "about/API",
           label: (
             <NavLink to={{ pathname: "/about/API" }}>
               <span>API</span>
@@ -179,7 +179,7 @@ const BasicMenu = (props) => {
           ),
         },
         {
-          key: "reconciliation",
+          key: "about/reconciliation",
           label: (
             <NavLink to={{ pathname: "/about/reconciliation" }}>
               <span>Reconciliation</span>

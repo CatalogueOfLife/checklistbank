@@ -88,7 +88,8 @@ const NameRelations = ({ data, projectKey, datasetKey, md, reverse }) =>
     return (
       <PresentationItem
         md={md}
-        key={r.key}
+        // Name relations come with an id, not a key.
+        key={r.id ?? `${r.type}:${id}`}
         label={getLabel(r, reverse)}
         helpText={r.note}
       >

@@ -77,7 +77,7 @@ const SecondarySources = ({ info }) => {
       var entityPath = entities[keys[0]] || "nameusage";
       return (
         <div key={id}>
-          <i2>{keys.map((key) => _.startCase(key)).join(", ")}</i2> &nbsp;-&nbsp;&nbsp;
+          <span>{keys.map((key) => _.startCase(key)).join(", ")}</span> &nbsp;-&nbsp;&nbsp;
           <NavLink
             to={{
               pathname: `/dataset/${src?.datasetKey}/${entityPath}/${encodeURIComponent(src?.id)}`,
