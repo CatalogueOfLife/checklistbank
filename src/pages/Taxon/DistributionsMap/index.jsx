@@ -2,14 +2,13 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { BASEMAP_STYLE, maplibregl } from "./mapSetup";
 import { computeBounds, flattenFeatures } from "./geo";
 import "./treeControl.css";
-import axios from "axios";
-import config from "../../../config";
 import { fetchDescendants } from "./descendantFetch";
 import { getDescendantRanks, INFRASPECIFIC_RANKS } from "./descendantRanks";
 import { assignColors } from "./colorAssignment";
 import IncludedTaxaLegend from "./IncludedTaxaLegend";
 import { isWebglSupported } from "./webgl";
 import { ESTABLISHMENT_MEANS, MISSING_COLOR } from "./establishmentMeans";
+import { fetchShape } from "./areaShapes";
 
 const POPUP_FIELDS = [
   "establishmentMeans",
@@ -48,20 +47,6 @@ const FOCAL_LINE = "col-focal-line";
 const descendantSourceId = (id) => `col-descendant-${id}`;
 const descendantFillId = (id) => `col-descendant-fill-${id}`;
 const descendantLineId = (id) => `col-descendant-line-${id}`;
-
-const cache = new Map();
-
-const fetchShape = (gazetteer, id) => {
-  const key = `${gazetteer}:${id}`;
-  if (cache.has(key)) return cache.get(key);
-  const url = `${config.dataApi}vocab/area/${key}.geojson`;
-  const p = axios(url).then(
-    (r) => r.data,
-    () => null
-  );
-  cache.set(key, p);
-  return p;
-};
 
 const escapeHtml = (s) =>
   String(s)
@@ -115,6 +100,7 @@ const DistributionsMap = ({
   datasetKey,
   focalTaxon,
   rankOrder,
+  variant,
   onShowTable,
 }) => {
   const containerRef = useRef(null);
@@ -125,6 +111,9 @@ const DistributionsMap = ({
   const descendantRecordMapRef = useRef(new Map());
   const focalAttachedRef = useRef(false);
   const descendantLayersRef = useRef(new Set());
+  // The records the view was last fitted to: switching the variant redraws the
+  // shapes without moving the view.
+  const fittedRecordsRef = useRef(null);
 
   const [webglFailed, setWebglFailed] = useState(false);
   const [styleReady, setStyleReady] = useState(false);
@@ -245,6 +234,7 @@ const DistributionsMap = ({
       }
       map.remove();
       mapRef.current = null;
+      fittedRecordsRef.current = null;
       focalAttachedRef.current = false;
       descendantLayersRef.current = new Set();
     };
@@ -260,7 +250,7 @@ const DistributionsMap = ({
 
     Promise.allSettled(
       records.map((r) =>
-        fetchShape(r.area.gazetteer, r.area.id).then((geojson) => ({
+        fetchShape(r.area, variant).then((geojson) => ({
           record: r,
           geojson,
         }))
@@ -321,7 +311,8 @@ const DistributionsMap = ({
         focalAttachedRef.current = true;
       }
 
-      if (features.length > 0) {
+      if (features.length > 0 && fittedRecordsRef.current !== records) {
+        fittedRecordsRef.current = records;
         const bounds = computeBounds(features);
         if (bounds) map.fitBounds(bounds, { padding: 20, animate: false });
       }
@@ -332,7 +323,7 @@ const DistributionsMap = ({
     return () => {
       cancelled = true;
     };
-  }, [styleReady, records]);
+  }, [styleReady, records, variant]);
 
   const onFocalClick = (e) => {
     const map = mapRef.current;
@@ -387,7 +378,7 @@ const DistributionsMap = ({
       descendantTaxonMapRef.current.set(t.id, t);
       Promise.allSettled(
         t.mappable.map((rec) =>
-          fetchShape(rec.area.gazetteer, rec.area.id).then((geojson) => ({
+          fetchShape(rec.area, variant).then((geojson) => ({
             record: rec,
             geojson,
           }))
@@ -440,7 +431,7 @@ const DistributionsMap = ({
         }
       });
     });
-  }, [styleReady, descendantState, descendantColors]);
+  }, [styleReady, descendantState, descendantColors, variant]);
 
   const onDescendantClick = (e) => {
     const map = mapRef.current;

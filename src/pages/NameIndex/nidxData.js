@@ -144,3 +144,21 @@ export const loadGbif = (nidx) =>
       return null;
     }
   });
+
+// The environments of the entry's COL taxon, which decide whether its map
+// opens on the countries with their EEZ. Null when COL doesn't have the name or
+// the taxon can't be loaded. Uses fetch, so it stays on the read only server.
+export const loadColEnvironments = (nidx) =>
+  cached(`environments:${nidx}`, async () => {
+    const col = colTaxon(await loadUsages(nidx));
+    if (!col) return null;
+    try {
+      const res = await fetch(
+        `${config.dataApi}dataset/${col.datasetKey}/taxon/${encodeURIComponent(col.id)}`
+      );
+      if (!res.ok) return null;
+      return (await res.json())?.environments || null;
+    } catch (e) {
+      return null;
+    }
+  });

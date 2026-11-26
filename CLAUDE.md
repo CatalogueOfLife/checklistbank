@@ -109,6 +109,12 @@ Major route groups:
 - By default they show only the latest release and extended release of each project, leaving out projects and the legacy Annual Checklists (`releaseFilter.js`); `?releases=all` shows everything.
 - The GBIF occurrence layer of the map uses the entry's taxon id in the latest COL extended release, which GBIF indexes as checklist `7ddf754f-…`. GBIF calls use `fetch`, so no login token goes to GBIF.
 
+### Area shapes and the EEZ variant
+
+- The taxon and names index distribution maps and the area page load shapes through `src/pages/Taxon/DistributionsMap/areaShapes.js` (`fetchShape`, `shapeUrl`), with native `fetch` and a cache per URL. The module has no React and no antd so it can move into col-browser and be shared with the portal's map. Until then, the portal-components map is a separate copy.
+- iso countries (2-letter ids only; subdivisions and other gazetteers have no variant) can be shown as land or as land with the exclusive economic zone, `vocab/area/iso:XX.geojson?variant=eez`, as GBIF uses them. `AreaVariantSwitch` switches between them.
+- A map opens on the EEZ when the taxon's `environments` include marine (`defaultVariant`), otherwise on the land. The names index map reads them from the entry's COL taxon (`loadColEnvironments` in `nidxData.js`). The area page keeps the choice in `?variant=eez`. Switching only redraws the shapes, it doesn't move the view.
+
 ### Component Organization
 
 - **pages/** - Top-level route components (DatasetList, DatasetKey, Admin, project/, tools/, etc.)

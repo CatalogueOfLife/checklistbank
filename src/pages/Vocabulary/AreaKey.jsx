@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Alert, Collapse, Result, Spin, Typography } from "antd";
 import { ApiOutlined } from "@ant-design/icons";
 import Layout from "../../components/LayoutNew";
@@ -8,6 +8,13 @@ import PresentationItem from "../../components/PresentationItem";
 import config from "../../config";
 import { flattenFeatures } from "../Taxon/DistributionsMap/geo";
 import AreaMap from "./AreaMap";
+import AreaVariantSwitch from "../Taxon/DistributionsMap/AreaVariantSwitch";
+import {
+  EEZ,
+  hasEezVariant,
+  LAND,
+  shapeUrl,
+} from "../Taxon/DistributionsMap/areaShapes";
 import { ValueFields } from "./ValueCard";
 import { areaApiUrl, externalAreaLink, fetchOrNull, parseAreaKey } from "./gazetteers";
 
@@ -26,6 +33,22 @@ const AreaPage = ({ gazetteerName, id }) => {
   const [gazetteer, setGazetteer] = useState();
   const [shape, setShape] = useState();
   const [shapeFailed, setShapeFailed] = useState(false);
+  // Countries can be shown with their exclusive economic zone, kept in ?variant=eez.
+  const [params, setParams] = useSearchParams();
+  const area = { gazetteer: gazetteerName, id };
+  const hasEez = hasEezVariant(area);
+  const variant = hasEez && params.get("variant") === EEZ ? EEZ : LAND;
+  const geojsonUrl = shapeUrl(area, variant);
+  const setVariant = (v) =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (v === EEZ) next.set("variant", EEZ);
+        else next.delete("variant");
+        return next;
+      },
+      { replace: true }
+    );
 
   // Metadata and shape are independent. The API has no metadata for some valid
   // areas, and never had a shape for others, so one must not hide the other.
@@ -48,15 +71,26 @@ const AreaPage = ({ gazetteerName, id }) => {
       fetchOrNull(`${config.dataApi}vocab/gazetteer/${encodeURIComponent(gazetteerName)}`, { signal }),
       setGazetteer
     );
-    // Not by Accept header on the metadata's URL: without a Vary: Accept the browser
-    // answers from its cache with the metadata, as the dev API does.
-    settled(
-      fetchOrNull(`${areaApiUrl(gazetteerName, id)}.geojson`, { signal }),
-      setShape,
-      () => setShapeFailed(true)
-    );
     return () => controller.abort();
   }, [gazetteerName, id]);
+
+  // Not by Accept header on the metadata's URL: without a Vary: Accept the browser
+  // answers from its cache with the metadata, as the dev API does.
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    setShapeFailed(false);
+    fetchOrNull(geojsonUrl, { signal }).then(
+      (value) => signal.aborted || setShape(value),
+      (e) => {
+        if (signal.aborted) return;
+        console.warn(e);
+        setShape(null);
+        setShapeFailed(true);
+      }
+    );
+    return () => controller.abort();
+  }, [geojsonUrl]);
 
   const features = useMemo(() => flattenFeatures(shape), [shape]);
   // The shape's own properties could collide with what AreaMap styles by.
@@ -118,6 +152,11 @@ const AreaPage = ({ gazetteerName, id }) => {
         <Spin />
       ) : (
         <>
+          {hasEez && (
+            <div style={{ marginBottom: "8px" }}>
+              <AreaVariantSwitch value={variant} onChange={setVariant} />
+            </div>
+          )}
           {mapData ? (
             <div style={{ marginBottom: "16px" }}>
               <AreaMap data={mapData} />
@@ -145,7 +184,7 @@ const AreaPage = ({ gazetteerName, id }) => {
           {mapData && (
             <PresentationItem label="shape">
               <a
-                href={`${areaApiUrl(gazetteerName, id)}.geojson`}
+                href={geojsonUrl}
                 target="_blank"
                 rel="noopener noreferrer"
               >

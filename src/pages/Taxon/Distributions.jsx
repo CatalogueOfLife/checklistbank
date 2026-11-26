@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Table, Radio } from "antd";
 import BorderedListItem from "./BorderedListItem";
 import ReferencePopover from "../project/ProjectReferences/ReferencePopover";
@@ -6,6 +6,11 @@ import MergedDataBadge from "../../components/MergedDataBadge";
 import ShowMoreToggle from "./ShowMoreToggle";
 import DistributionsMap from "./DistributionsMap";
 import { isWebglSupported } from "./DistributionsMap/webgl";
+import AreaVariantSwitch from "./DistributionsMap/AreaVariantSwitch";
+import {
+  defaultVariant,
+  hasEezVariant,
+} from "./DistributionsMap/areaShapes";
 
 const TOP_N = 10;
 
@@ -164,12 +169,18 @@ const TableView = ({ datasetKey, data }) => {
 };
 
 const DistributionsTable = ({ datasetKey, data, style, focalTaxon, rankOrder }) => {
-  const mappable = data.filter(isMappable);
+  // Kept stable across renders: the map refits its view when the records change.
+  const mappable = useMemo(() => data.filter(isMappable), [data]);
   const baseUnmappable = data.length - mappable.length;
   const [view, setView] = useState(() =>
     isWebglSupported() ? "map" : "table"
   );
   const [fetchFailures, setFetchFailures] = useState(0);
+  // Marine taxa open on the countries with their EEZ, others on the land.
+  const [variantChoice, setVariantChoice] = useState(null);
+  useEffect(() => setVariantChoice(null), [focalTaxon?.id]);
+  const variant = variantChoice ?? defaultVariant(focalTaxon?.environments);
+  const hasEez = mappable.some((r) => hasEezVariant(r.area));
 
   const allMappableFailed =
     mappable.length > 0 && fetchFailures >= mappable.length;
@@ -203,6 +214,9 @@ const DistributionsTable = ({ datasetKey, data, style, focalTaxon, rankOrder }) 
           <Radio.Button value="map">Map</Radio.Button>
           <Radio.Button value="table">Table</Radio.Button>
         </Radio.Group>
+        {view === "map" && hasEez && (
+          <AreaVariantSwitch value={variant} onChange={setVariantChoice} />
+        )}
       </div>
       {view === "map" ? (
         <>
@@ -212,6 +226,7 @@ const DistributionsTable = ({ datasetKey, data, style, focalTaxon, rankOrder }) 
             datasetKey={datasetKey}
             focalTaxon={focalTaxon}
             rankOrder={rankOrder}
+            variant={variant}
             onShowTable={() => setView("table")}
           />
           {unmappable > 0 && (

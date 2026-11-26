@@ -1,8 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { NavLink } from "react-router-dom";
 import { Checkbox, Popover, Spin, Typography } from "antd";
-import axios from "axios";
-import config from "../../config";
 import history from "../../history";
 import withContext from "../../components/hoc/withContext";
 import { BASEMAP_STYLE, maplibregl } from "../Taxon/DistributionsMap/mapSetup";
@@ -22,7 +20,18 @@ import {
   MIXED_COLOR,
   sourcesOf,
 } from "./distributionAggregation";
-import { gbifTileUrl, loadExtension, loadGbif } from "./nidxData";
+import {
+  gbifTileUrl,
+  loadColEnvironments,
+  loadExtension,
+  loadGbif,
+} from "./nidxData";
+import {
+  defaultVariant,
+  fetchShape,
+  hasEezVariant,
+} from "../Taxon/DistributionsMap/areaShapes";
+import AreaVariantSwitch from "../Taxon/DistributionsMap/AreaVariantSwitch";
 import { selectRecords } from "./releaseFilter";
 
 // A map of all distributions recorded for usages of a names index entry, one
@@ -75,23 +84,6 @@ const pool = async (items, n, fn) => {
   };
   await Promise.all(Array.from({ length: Math.min(n, items.length) }, worker));
   return out;
-};
-
-const shapeCache = new Map();
-const fetchShape = (a) => {
-  const key = `${a.gazetteer}:${a.id}`;
-  if (!shapeCache.has(key)) {
-    shapeCache.set(
-      key,
-      axios(
-        `${config.dataApi}vocab/area/${a.gazetteer}:${encodeURIComponent(a.id)}.geojson`
-      ).then(
-        (r) => r.data,
-        () => null
-      )
-    );
-  }
-  return shapeCache.get(key);
 };
 
 const esc = (s) =>
@@ -153,6 +145,13 @@ const NidxDistributionMap = ({ nidx, latestOnly, addError }) => {
   const [webglFailed, setWebglFailed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState(null);
+  // The shapes of data.areas in one variant.
+  const [shapes, setShapes] = useState(null);
+  const [shapesLoading, setShapesLoading] = useState(false);
+  const [variantChoice, setVariantChoice] = useState(null);
+  // The areas the view was last fitted to: switching the variant redraws the
+  // shapes without moving the view.
+  const fittedRef = useRef(null);
   const [gbif, setGbif] = useState(null);
   const [gbifVisible, setGbifVisible] = useState(readGbifVisible);
 
@@ -168,28 +167,27 @@ const NidxDistributionMap = ({ nidx, latestOnly, addError }) => {
     };
   }, [nidx]);
 
-  // Records, dataset metadata and shapes of a names index entry.
+  useEffect(() => setVariantChoice(null), [nidx]);
+
+  // Records and dataset metadata of a names index entry, with the environments
+  // of its COL taxon, which pick the shapes the map opens on.
   useEffect(() => {
     let cancelled = false;
     const load = async () => {
       setLoading(true);
       setData(null);
       try {
-        const { records, datasets, truncated } = await loadExtension(
-          nidx,
-          "distribution"
-        );
-        const { records: shown } = selectRecords(
-          records,
-          datasets,
-          latestOnly
-        );
+        const [{ records, datasets, truncated }, environments] =
+          await Promise.all([
+            loadExtension(nidx, "distribution"),
+            loadColEnvironments(nidx).catch(() => null),
+          ]);
+        const { records: shown } = selectRecords(records, datasets, latestOnly);
         const areas = aggregateAreas(shown);
-        const shapes = await pool(areas, 6, fetchShape);
         if (cancelled) return;
         setData({
           areas,
-          shapes: new Map(areas.map((a, i) => [a.globalId, shapes[i]])),
+          environments,
           datasetCount: new Set(
             shown.filter((r) => !isText(r)).map((r) => r.datasetKey)
           ).size,
@@ -208,6 +206,35 @@ const NidxDistributionMap = ({ nidx, latestOnly, addError }) => {
       cancelled = true;
     };
   }, [nidx, latestOnly]);
+
+  const variant = variantChoice ?? defaultVariant(data?.environments);
+  const hasEez = (data?.areas || []).some(hasEezVariant);
+
+  // The shapes of the areas, again on switching the variant.
+  useEffect(() => {
+    if (!data) {
+      setShapes(null);
+      setShapesLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setShapesLoading(true);
+    pool(data.areas, 6, (a) => fetchShape(a, variant)).then((loaded) => {
+      if (cancelled) return;
+      setShapes({
+        areas: data.areas,
+        byId: new Map(data.areas.map((a, i) => [a.globalId, loaded[i]])),
+      });
+      setShapesLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [data, variant]);
+
+  // Only shapes of the areas shown count.
+  const shapeOf = (a) =>
+    shapes?.areas === data?.areas ? shapes.byId.get(a.globalId) : undefined;
 
   // Mount the map once.
   useEffect(() => {
@@ -301,7 +328,7 @@ const NidxDistributionMap = ({ nidx, latestOnly, addError }) => {
     const features = [];
     areasRef.current = new Map();
     (data?.areas || []).forEach((a) => {
-      const shape = data.shapes.get(a.globalId);
+      const shape = shapeOf(a);
       if (!shape) return;
       areasRef.current.set(a.globalId, a);
       const color = areaColor(a);
@@ -315,6 +342,8 @@ const NidxDistributionMap = ({ nidx, latestOnly, addError }) => {
       });
     });
     map.getSource(SOURCE)?.setData({ type: "FeatureCollection", features });
+    if (!features.length || fittedRef.current === data.areas) return;
+    fittedRef.current = data.areas;
     const bounds = computeWrappedBounds(features);
     const camera =
       bounds && map.cameraForBounds(bounds, { padding: 30, maxZoom: 6 });
@@ -325,7 +354,7 @@ const NidxDistributionMap = ({ nidx, latestOnly, addError }) => {
       const fillWidth = Math.log2(map.getContainer().clientWidth / 512);
       map.jumpTo({ ...camera, zoom: Math.max(camera.zoom, fillWidth) });
     }
-  }, [styleReady, data]);
+  }, [styleReady, data, shapes]);
 
   // GBIF occurrences as density hexagons above the areas.
   useEffect(() => {
@@ -361,17 +390,11 @@ const NidxDistributionMap = ({ nidx, latestOnly, addError }) => {
   }, [gbifVisible]);
 
   const usedColors = useMemo(
-    () =>
-      new Set(
-        (data?.areas || [])
-          .filter((a) => data.shapes.get(a.globalId))
-          .map(areaColor)
-      ),
-    [data]
+    () => new Set((data?.areas || []).filter(shapeOf).map(areaColor)),
+    [data, shapes]
   );
-  const unmapped = (data?.areas || []).filter(
-    (a) => !data.shapes.get(a.globalId)
-  );
+  const shapesReady = !!data && shapes?.areas === data.areas;
+  const unmapped = shapesReady ? data.areas.filter((a) => !shapeOf(a)) : [];
   const mappedCount = (data?.areas.length || 0) - unmapped.length;
 
   if (webglFailed || !isWebglSupported()) {
@@ -392,17 +415,20 @@ const NidxDistributionMap = ({ nidx, latestOnly, addError }) => {
   );
 
   // Nothing to map: the table below says it all. The map stays mounted, hidden.
-  const empty = !loading && data && mappedCount === 0 && !gbif?.count;
+  const empty = !loading && shapesReady && mappedCount === 0 && !gbif?.count;
 
   return (
     <div style={{ marginBottom: 16, display: empty ? "none" : undefined }}>
-      <Spin spinning={loading} description="Loading distributions…">
+      <Spin
+        spinning={loading || shapesLoading}
+        description="Loading distributions…"
+      >
         <div style={{ position: "relative" }}>
           <div
             ref={containerRef}
             style={{ height: 420, width: "100%", background: "#f5f5f5" }}
           />
-          {gbif && (
+          {(gbif || hasEez) && (
             <div
               style={{
                 position: "absolute",
@@ -414,27 +440,41 @@ const NidxDistributionMap = ({ nidx, latestOnly, addError }) => {
                 boxShadow: "0 1px 4px rgba(0,0,0,0.2)",
                 padding: "4px 8px",
                 fontSize: 12,
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "flex-start",
+                gap: 4,
               }}
             >
-              <Checkbox
-                checked={gbifVisible && gbif.count > 0}
-                disabled={!gbif.count}
-                onChange={(e) => {
-                  setGbifVisible(e.target.checked);
-                  writeGbifVisible(e.target.checked);
-                }}
-                style={{ fontSize: 12 }}
-              >
-                GBIF occurrences
-              </Checkbox>
-              {gbif.count > 0 ? (
-                <a href={gbif.searchUrl} target="_blank" rel="noreferrer">
-                  {gbif.count.toLocaleString()}
-                </a>
-              ) : (
-                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                  none for COL {gbif.col.id}
-                </Typography.Text>
+              {hasEez && (
+                <AreaVariantSwitch
+                  value={variant}
+                  onChange={setVariantChoice}
+                />
+              )}
+              {gbif && (
+                <div>
+                  <Checkbox
+                    checked={gbifVisible && gbif.count > 0}
+                    disabled={!gbif.count}
+                    onChange={(e) => {
+                      setGbifVisible(e.target.checked);
+                      writeGbifVisible(e.target.checked);
+                    }}
+                    style={{ fontSize: 12 }}
+                  >
+                    GBIF occurrences
+                  </Checkbox>
+                  {gbif.count > 0 ? (
+                    <a href={gbif.searchUrl} target="_blank" rel="noreferrer">
+                      {gbif.count.toLocaleString()}
+                    </a>
+                  ) : (
+                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                      none for COL {gbif.col.id}
+                    </Typography.Text>
+                  )}
+                </div>
               )}
             </div>
           )}
@@ -475,7 +515,7 @@ const NidxDistributionMap = ({ nidx, latestOnly, addError }) => {
           )}
         </div>
       </Spin>
-      {data && (
+      {shapesReady && (
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
           {mappedCount.toLocaleString()} areas from{" "}
           {data.datasetCount.toLocaleString()} datasets
