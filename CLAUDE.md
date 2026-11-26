@@ -109,10 +109,17 @@ Major route groups:
 - By default they show only the latest release and extended release of each project, leaving out projects and the legacy Annual Checklists (`releaseFilter.js`); `?releases=all` shows everything.
 - The GBIF occurrence layer of the map uses the entry's taxon id in the latest COL extended release, which GBIF indexes as checklist `7ddf754f-…`. GBIF calls use `fetch`, so no login token goes to GBIF.
 
+### Distribution maps (col-browser/map)
+
+- The taxon distribution map is col-browser's `DistributionsMap` from `col-browser/map` (the portal-components repo), the same map the COL portal shows. Change it there and release col-browser; don't fork it here. `src/pages/Taxon/Distributions.jsx` only wraps it with the Map/Table switch and passes `fetchJson` (axios, so descendants of private datasets load with the login token).
+- The names index map (`NidxDistributionMap.jsx`) and the area pages (`AreaMap.jsx`, `AreaKey.jsx`) are our own, but take their helpers from `col-browser/map`: area shapes, establishment means colours, bounds, the GBIF layer, `isWebglSupported`.
+- `src/colBrowser.js`, imported first in `main.jsx`, points col-browser at this environment's `dataApi` and `gbifApi`. `src/maplibre.js` sets MapLibre's worker URL, which col-browser's map needs too, and gives the base map: `basemapStyle` in `env.json` if set, otherwise col-browser's bundled style of its own release.
+- The taxon map shows GBIF occurrences only for taxa GBIF knows: in COL releases and extended releases the taxon id is GBIF's key in the COL checklist; elsewhere a `col:` identifier gives it (`gbifTaxonKey.js`).
+
 ### Area shapes and the EEZ variant
 
-- The taxon and names index distribution maps and the area page load shapes through `src/pages/Taxon/DistributionsMap/areaShapes.js` (`fetchShape`, `shapeUrl`), with native `fetch` and a cache per URL. The module has no React and no antd so it can move into col-browser and be shared with the portal's map. Until then, the portal-components map is a separate copy.
-- iso countries (2-letter ids only; subdivisions and other gazetteers have no variant) can be shown as land or as land with the exclusive economic zone, `vocab/area/iso:XX.geojson?variant=eez`, as GBIF uses them. `AreaVariantSwitch` switches between them.
+- Shapes load through `fetchShape` and `shapeUrl` from `col-browser/map`, with plain `fetch` and a cache per URL.
+- iso countries (2-letter ids only; subdivisions and other gazetteers have no variant) can be shown as land or as land with the exclusive economic zone, `vocab/area/iso:XX.geojson?variant=eez`, as GBIF uses them. `AreaVariantSwitch` switches between them; the taxon map has it built in.
 - A map opens on the EEZ when the taxon's `environments` include marine (`defaultVariant`), otherwise on the land. The names index map reads them from the entry's COL taxon (`loadColEnvironments` in `nidxData.js`). The area page keeps the choice in `?variant=eez`. Switching only redraws the shapes, it doesn't move the view.
 
 ### Component Organization
@@ -154,7 +161,8 @@ The app is built with **Vite 8 / Rolldown** and `@vitejs/plugin-react` v6. Confi
 - **Vite 8** + `@vitejs/plugin-react` v6 - Build tool and JSX transform
 - **Vitest** - Test runner (replaces Jest + react-scripts)
 - **dayjs** with `relativeTime`, `utc`, `localizedFormat` plugins (extended in `src/main.jsx`)
-- **MapLibre GL** - Distribution maps (replaces Leaflet). The base map style URL is per environment: `basemapStyle` in `src/env.json`, falling back to Carto's keyless Positron style
+- **MapLibre GL** - Distribution maps (replaces Leaflet). The base map style can be set per environment with `basemapStyle` in `src/env.json`; without it, col-browser's bundled keyless COL Positron style applies
+- **col-browser** - The taxon distribution map and the map helpers, from `col-browser/map` (see Distribution maps)
 - **Highcharts 12** + `@highcharts/react` v5 - Import-metrics, import-timeline, and taxon-breakdown charts. The React wrapper is the modern scoped package (the legacy `highcharts-react-official` was retired upstream). Use `import { Chart } from "@highcharts/react"` and pass options via the `options` prop — no `highcharts={Highcharts}` prop is needed. For the exporting module, import the UMD module by path: `import "highcharts/modules/exporting"` (the side-effect registers it on the global Highcharts). The ESM masters path (`highcharts/es-modules/...`) does not share state with the UMD `import Highcharts from "highcharts"` entry, which is what Vite resolves.
 - **marked** - Markdown rendering
 - **NamesDiffView** (`src/components/NamesDiffView/`) - in-house names diff rendering for the dataset comparison's names diff step (`src/pages/tools/TaxonComparer/NamesDiffStep.jsx`), sector sync diffs and import diffs
@@ -172,7 +180,7 @@ API client modules in `src/api/` wrap axios calls and provide typed interfaces.
 
 - Test framework: **Vitest** (jsdom environment, configured in `vite.config.js` under `test:`)
 - Run tests: `npm test` (single-pass; pass `--watch` for watch mode)
-- Currently minimal test coverage — `App.test.js`, plus a couple of unit tests under `src/pages/Taxon/DistributionsMap/`
+- Currently minimal test coverage — `App.test.js`, plus unit tests of pure helpers such as `src/pages/Taxon/gbifTaxonKey.test.js` and `src/pages/NameIndex/*.test.js`. The map helpers are tested in col-browser
 
 ## Authentication
 

@@ -1,21 +1,24 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Table, Radio } from "antd";
+import axios from "axios";
 import BorderedListItem from "./BorderedListItem";
 import ReferencePopover from "../project/ProjectReferences/ReferencePopover";
 import MergedDataBadge from "../../components/MergedDataBadge";
 import ShowMoreToggle from "./ShowMoreToggle";
-import DistributionsMap from "./DistributionsMap";
-import { isWebglSupported } from "./DistributionsMap/webgl";
-import AreaVariantSwitch from "./DistributionsMap/AreaVariantSwitch";
+import "../../maplibre";
 import {
-  defaultVariant,
-  hasEezVariant,
-} from "./DistributionsMap/areaShapes";
+  DistributionsMap,
+  GBIF_COL_CHECKLIST,
+  isMappable,
+  isWebglSupported,
+  useGbifCount,
+} from "col-browser/map";
+import { gbifTaxonKey } from "./gbifTaxonKey";
 
 const TOP_N = 10;
 
-const isMappable = (r) =>
-  r?.area?.gazetteer !== "text" && !!r?.area?.globalId;
+// Descendants of taxa in private datasets need the login token axios sends.
+const fetchJson = (url) => axios(url).then((res) => res.data);
 
 const TableView = ({ datasetKey, data }) => {
   const [showAll, setShowAll] = useState(false);
@@ -168,7 +171,14 @@ const TableView = ({ datasetKey, data }) => {
   );
 };
 
-const DistributionsTable = ({ datasetKey, data, style, focalTaxon, rankOrder }) => {
+const DistributionsTable = ({
+  datasetKey,
+  dataset,
+  data,
+  style,
+  focalTaxon,
+  rankOrder,
+}) => {
   // Kept stable across renders: the map refits its view when the records change.
   const mappable = useMemo(() => data.filter(isMappable), [data]);
   const baseUnmappable = data.length - mappable.length;
@@ -176,11 +186,13 @@ const DistributionsTable = ({ datasetKey, data, style, focalTaxon, rankOrder }) 
     isWebglSupported() ? "map" : "table"
   );
   const [fetchFailures, setFetchFailures] = useState(0);
-  // Marine taxa open on the countries with their EEZ, others on the land.
-  const [variantChoice, setVariantChoice] = useState(null);
-  useEffect(() => setVariantChoice(null), [focalTaxon?.id]);
-  const variant = variantChoice ?? defaultVariant(focalTaxon?.environments);
-  const hasEez = mappable.some((r) => hasEezVariant(r.area));
+  // GBIF occurrences of the taxon in COL: only for COL releases or taxa with a
+  // col: identifier, as GBIF only knows COL ids.
+  const gbifKey = gbifTaxonKey(
+    focalTaxon,
+    dataset?.key === Number(datasetKey) ? dataset : null
+  );
+  const gbifCount = useGbifCount(gbifKey && GBIF_COL_CHECKLIST, gbifKey);
 
   const allMappableFailed =
     mappable.length > 0 && fetchFailures >= mappable.length;
@@ -197,27 +209,15 @@ const DistributionsTable = ({ datasetKey, data, style, focalTaxon, rankOrder }) 
 
   return (
     <div style={style}>
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          marginBottom: 8,
-          gap: 8,
-        }}
+      <Radio.Group
+        size="small"
+        value={view}
+        onChange={(e) => setView(e.target.value)}
+        style={{ marginBottom: 8 }}
       >
-        <Radio.Group
-          size="small"
-          value={view}
-          onChange={(e) => setView(e.target.value)}
-        >
-          <Radio.Button value="map">Map</Radio.Button>
-          <Radio.Button value="table">Table</Radio.Button>
-        </Radio.Group>
-        {view === "map" && hasEez && (
-          <AreaVariantSwitch value={variant} onChange={setVariantChoice} />
-        )}
-      </div>
+        <Radio.Button value="map">Map</Radio.Button>
+        <Radio.Button value="table">Table</Radio.Button>
+      </Radio.Group>
       {view === "map" ? (
         <>
           <DistributionsMap
@@ -226,8 +226,12 @@ const DistributionsTable = ({ datasetKey, data, style, focalTaxon, rankOrder }) 
             datasetKey={datasetKey}
             focalTaxon={focalTaxon}
             rankOrder={rankOrder}
-            variant={variant}
-            onShowTable={() => setView("table")}
+            gbifChecklistKey={gbifKey ? GBIF_COL_CHECKLIST : undefined}
+            gbifTaxonKey={gbifKey || undefined}
+            gbifAvailable={gbifCount === null || gbifCount > 0}
+            fetchJson={fetchJson}
+            onShowList={() => setView("table")}
+            showListLabel="Show distributions as a table"
           />
           {unmappable > 0 && (
             <div style={{ marginTop: 6 }}>

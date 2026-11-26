@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
-import { BASEMAP_STYLE, maplibregl } from "../Taxon/DistributionsMap/mapSetup";
-import { computeWrappedBounds } from "../Taxon/DistributionsMap/geo";
-import { VIVID_PALETTE } from "../Taxon/DistributionsMap/colorAssignment";
-import { isWebglSupported } from "../Taxon/DistributionsMap/webgl";
+import { BASEMAP_STYLE, maplibregl } from "../../maplibre";
+import {
+  computeWrappedBounds,
+  isWebglSupported,
+  VIVID_PALETTE,
+} from "col-browser/map";
 
 const SOURCE = "col-areas";
 const FILL = "col-areas-fill";

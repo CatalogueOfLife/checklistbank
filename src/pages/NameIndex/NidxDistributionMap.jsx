@@ -3,16 +3,20 @@ import { NavLink } from "react-router-dom";
 import { Checkbox, Popover, Spin, Typography } from "antd";
 import history from "../../history";
 import withContext from "../../components/hoc/withContext";
-import { BASEMAP_STYLE, maplibregl } from "../Taxon/DistributionsMap/mapSetup";
+import { BASEMAP_STYLE, maplibregl } from "../../maplibre";
 import {
+  AreaVariantSwitch,
   computeWrappedBounds,
-  flattenFeatures,
-} from "../Taxon/DistributionsMap/geo";
-import { isWebglSupported } from "../Taxon/DistributionsMap/webgl";
-import {
+  defaultVariant,
   ESTABLISHMENT_MEANS,
+  fetchShape,
+  flattenFeatures,
+  GBIF_COL_CHECKLIST,
+  gbifTileUrl,
+  hasEezVariant,
+  isWebglSupported,
   MISSING_COLOR,
-} from "../Taxon/DistributionsMap/establishmentMeans";
+} from "col-browser/map";
 import {
   aggregateAreas,
   areaColor,
@@ -20,18 +24,7 @@ import {
   MIXED_COLOR,
   sourcesOf,
 } from "./distributionAggregation";
-import {
-  gbifTileUrl,
-  loadColEnvironments,
-  loadExtension,
-  loadGbif,
-} from "./nidxData";
-import {
-  defaultVariant,
-  fetchShape,
-  hasEezVariant,
-} from "../Taxon/DistributionsMap/areaShapes";
-import AreaVariantSwitch from "../Taxon/DistributionsMap/AreaVariantSwitch";
+import { loadColEnvironments, loadExtension, loadGbif } from "./nidxData";
 import { selectRecords } from "./releaseFilter";
 
 // A map of all distributions recorded for usages of a names index entry, one
@@ -366,7 +359,7 @@ const NidxDistributionMap = ({ nidx, latestOnly, addError }) => {
     map.addSource(GBIF, {
       type: "raster",
       tileSize: 256,
-      tiles: [gbifTileUrl(gbif.col.id)],
+      tiles: [gbifTileUrl(GBIF_COL_CHECKLIST, gbif.col.id)],
       attribution: `<a href="${esc(gbif.searchUrl)}" target="_blank" rel="noopener">GBIF</a> occurrence data`,
     });
     map.addLayer({

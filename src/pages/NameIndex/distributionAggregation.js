@@ -1,9 +1,6 @@
 // Pure helpers for the names index distribution map: how distribution records
 // collapse into one entry per area.
-import {
-  ESTABLISHMENT_MEANS,
-  MISSING_COLOR,
-} from "../Taxon/DistributionsMap/establishmentMeans";
+import { ESTABLISHMENT_MEANS, MISSING_COLOR } from "col-browser/map";
 
 export const MIXED_COLOR = "#8E7CC3";
 

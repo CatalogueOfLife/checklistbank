@@ -6,15 +6,15 @@ import Layout from "../../components/LayoutNew";
 import PageContent from "../../components/PageContent";
 import PresentationItem from "../../components/PresentationItem";
 import config from "../../config";
-import { flattenFeatures } from "../Taxon/DistributionsMap/geo";
-import AreaMap from "./AreaMap";
-import AreaVariantSwitch from "../Taxon/DistributionsMap/AreaVariantSwitch";
 import {
+  AreaVariantSwitch,
   EEZ,
+  flattenFeatures,
   hasEezVariant,
   LAND,
   shapeUrl,
-} from "../Taxon/DistributionsMap/areaShapes";
+} from "col-browser/map";
+import AreaMap from "./AreaMap";
 import { ValueFields } from "./ValueCard";
 import { areaApiUrl, externalAreaLink, fetchOrNull, parseAreaKey } from "./gazetteers";
 

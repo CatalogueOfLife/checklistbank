@@ -8,6 +8,11 @@ import axios from "axios";
 import DataLoader from "dataloader";
 import config from "../../config";
 import { getDatasetsBatch } from "../../api/dataset";
+import {
+  fetchGbifCount,
+  GBIF_COL_CHECKLIST,
+  gbifSearchUrl,
+} from "col-browser/map";
 
 const EXTENSION_PAGE = 1000;
 const USAGE_PAGE = 500;
@@ -90,17 +95,8 @@ export const loadUsages = (nidx) =>
     return withDatasets({ records, truncated });
   });
 
-// GBIF indexes occurrences against the Catalogue of Life as this checklist,
-// keyed by COL taxon ids.
-export const GBIF_CHECKLIST = "7ddf754f-d193-4cc9-b351-99906754a03b";
-const GBIF_FILTER =
-  "hasCoordinate=true&hasGeospatialIssue=false&occurrenceStatus=PRESENT";
-const GBIF_API = config.gbifApi.replace(/v1\/?$/, "");
 // The COL project, whose extended releases GBIF uses.
 const COL_PROJECT = 3;
-
-export const gbifTileUrl = (taxonKey) =>
-  `${GBIF_API}v2/map/occurrence/density/{z}/{x}/{y}@1x.png?srs=EPSG%3A3857&style=iNaturalist.poly&bin=hex&hexPerTile=64&${GBIF_FILTER}&checklistKey=${GBIF_CHECKLIST}&taxonKey=${encodeURIComponent(taxonKey)}`;
 
 // The COL taxon of the entry in the latest COL extended release that has a
 // usage of it, the accepted name for a synonym.
@@ -121,28 +117,19 @@ export const colTaxon = ({ records, datasets }) => {
 };
 
 // The GBIF occurrences with coordinates of the entry's COL taxon, or null when
-// COL doesn't have the name or GBIF can't be reached. Uses fetch, not axios,
-// so no ChecklistBank login token goes to GBIF.
+// COL doesn't have the name or GBIF can't be reached. No login token goes to
+// GBIF.
 export const loadGbif = (nidx) =>
   cached(`gbif:${nidx}`, async () => {
     const col = colTaxon(await loadUsages(nidx));
     if (!col) return null;
-    const q = `checklistKey=${GBIF_CHECKLIST}&taxonKey=${encodeURIComponent(col.id)}`;
-    try {
-      const res = await fetch(
-        `${GBIF_API}v1/occurrence/search?${q}&${GBIF_FILTER}&limit=0`
-      );
-      if (!res.ok) return null;
-      const { count } = await res.json();
-      return {
-        col,
-        count: count ?? 0,
-        searchUrl: `https://www.gbif.org/occurrence/search?checklist_key=${GBIF_CHECKLIST}&taxon_key=${encodeURIComponent(col.id)}&has_coordinate=true&has_geospatial_issue=false&occurrence_status=present`,
-      };
-    } catch (e) {
-      console.warn("GBIF lookup failed", e);
-      return null;
-    }
+    const count = await fetchGbifCount(GBIF_COL_CHECKLIST, col.id);
+    if (count === null) return null;
+    return {
+      col,
+      count,
+      searchUrl: gbifSearchUrl(GBIF_COL_CHECKLIST, col.id),
+    };
   });
 
 // The environments of the entry's COL taxon, which decide whether its map

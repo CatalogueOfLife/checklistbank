@@ -6,7 +6,7 @@ import {
   MIXED_COLOR,
   sourcesOf,
 } from "./distributionAggregation";
-import { MISSING_COLOR } from "../Taxon/DistributionsMap/establishmentMeans";
+import { MISSING_COLOR } from "col-browser/map";
 
 const rec = (datasetKey, gazetteer, id, extra = {}) => ({
   datasetKey,

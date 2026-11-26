@@ -872,6 +872,7 @@ const TaxonPage = ({
                         style={{ marginTop: "-3px" }}
                         data={info.distributions}
                         datasetKey={datasetKey}
+                        dataset={dataset}
                         projectKey={projectKey}
                         focalTaxon={taxon}
                         rankOrder={rank}
