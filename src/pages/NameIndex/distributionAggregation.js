@@ -1,5 +1,5 @@
-// Pure helpers for the names index distribution map: which datasets to show,
-// and how their distribution records collapse into one entry per area.
+// Pure helpers for the names index distribution map: how distribution records
+// collapse into one entry per area.
 import {
   ESTABLISHMENT_MEANS,
   MISSING_COLOR,
@@ -27,44 +27,6 @@ export const isText = (r) =>
 
 export const globalId = (area) =>
   area.globalId || `${area.gazetteer}:${area.id}`;
-
-// The Annual Checklists 2000-2019 are external datasets with aliases COL00 to COL19.
-const LEGACY_COL = /^COL\d{2}$/;
-
-// Keeps external datasets and, per project, only its latest release, preferring
-// extended releases. Projects and the legacy Annual Checklists are left out:
-// otherwise every monthly COL release lists the same areas again.
-// `datasets` are dataset/simple objects; returns the kept keys and the left out
-// datasets with a reason.
-export const filterDatasets = (datasets) => {
-  const kept = new Set();
-  const excluded = [];
-  const releases = new Map();
-  datasets.forEach((d) => {
-    if (d.origin === "project") {
-      excluded.push({ dataset: d, reason: "project" });
-    } else if (d.origin === "external" && LEGACY_COL.test(d.alias || "")) {
-      excluded.push({ dataset: d, reason: "legacy Annual Checklist" });
-    } else if (d.origin === "release" || d.origin === "xrelease") {
-      const sk = d.sourceKey ?? `?${d.key}`;
-      if (!releases.has(sk)) releases.set(sk, []);
-      releases.get(sk).push(d);
-    } else {
-      kept.add(d.key);
-    }
-  });
-  releases.forEach((list) => {
-    const xr = list.filter((d) => d.origin === "xrelease");
-    const latest = (xr.length ? xr : list).reduce((a, b) =>
-      b.key > a.key ? b : a
-    );
-    list.forEach((d) => {
-      if (d === latest) kept.add(d.key);
-      else excluded.push({ dataset: d, reason: "older release" });
-    });
-  });
-  return { kept, excluded };
-};
 
 // One entry per area, sorted by name, each with its records grouped by dataset.
 export const aggregateAreas = (records) => {

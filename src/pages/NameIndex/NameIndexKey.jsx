@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Layout from "../../components/LayoutNew";
 import PageContent from "../../components/PageContent";
 import withRouter from "../../withRouter";
-import { Tabs, Table } from "antd";
+import { Tabs, Table, Segmented, Tooltip } from "antd";
 import withContext from "../../components/hoc/withContext";
 import Entry from "./Entry";
 import RelatedNames from "./RelatedNames";
@@ -11,7 +11,14 @@ import NidxDistributionMap from "./NidxDistributionMap";
 import axios from "axios";
 import config from "../../config";
 import history from "../../history";
+import { loadUsages } from "./nidxData";
+import { selectRecords, LATEST_ONLY_NOTE } from "./releaseFilter";
+import { datasetSortValue, sorterOf } from "./sortRows";
 import _ from "lodash";
+
+// ?releases=all shows the records of all datasets; by default projects only
+// show with their latest release and extended release.
+const RELEASES_PARAM = "releases";
 
 // Group tab: the authorship-qualified scientific names bucketed under this
 // canonical names index entry, with how many name usages carry each exact
@@ -32,9 +39,12 @@ const groupColumns = [
   },
 ];
 
-const NameIndexKey = ({ match, addError }) => {
+// Areas sort by name, else by their id.
+const areaSortValue = (r) => r?.area?.name || r?.area?.globalId || r?.area?.id;
+
+const NameIndexKey = ({ match, location, addError }) => {
   const [record, setRecord] = useState(null);
-  const [count, updateCount] = useState(0);
+  const [usages, setUsages] = useState(null);
   const [activeKey, setActiveKey] = useState("1");
   const sections = {
     "2": "group",
@@ -61,15 +71,11 @@ const NameIndexKey = ({ match, addError }) => {
       } catch (err) {
         addError(err);
       }
+      setUsages(null);
       try {
-        // Same endpoint the Related tab renders from, so the count matches the
-        // rows shown (limit=1 — we only need the envelope's total).
-        const relatedres = await axios(
-          `${config.dataApi}nidx/${key}/usages?limit=1`
-        );
-        if (relatedres?.data) {
-          updateCount(relatedres?.data?.total);
-        }
+        // The same cached load the Related tab renders from, so the count
+        // matches the rows shown.
+        setUsages(await loadUsages(key));
       } catch (err) {
         if (err?.response?.status > 499) {
           addError(err);
@@ -79,20 +85,40 @@ const NameIndexKey = ({ match, addError }) => {
     init();
   }, [match?.params?.key]);
 
+  const latestOnly =
+    new URLSearchParams(location?.search).get(RELEASES_PARAM) !== "all";
+
+  const relatedCount = useMemo(
+    () =>
+      usages
+        ? selectRecords(usages.records, usages.datasets, latestOnly).records
+            .length
+        : 0,
+    [usages, latestOnly]
+  );
+
   const onTabChange = (activeKey) => {
     setActiveKey(activeKey);
     const {
       params: { key },
     } = match;
-    if (sections[activeKey]) {
-      history.replace({
-        pathname: `/namesindex/${key}/${sections[activeKey]}`,
-      });
-    } else {
-      history.replace({
-        pathname: `/namesindex/${key}`,
-      });
-    }
+    history.replace({
+      pathname: sections[activeKey]
+        ? `/namesindex/${key}/${sections[activeKey]}`
+        : `/namesindex/${key}`,
+      search: location?.search,
+    });
+  };
+
+  const onReleasesChange = (value) => {
+    const params = new URLSearchParams(location?.search);
+    if (value === "all") params.set(RELEASES_PARAM, "all");
+    else params.delete(RELEASES_PARAM);
+    const search = params.toString();
+    history.replace({
+      pathname: location.pathname,
+      search: search ? `?${search}` : "",
+    });
   };
 
   // Copy before sorting so the source record's labels array is left untouched.
@@ -112,6 +138,24 @@ const NameIndexKey = ({ match, addError }) => {
           activeKey={activeKey}
           onChange={onTabChange}
           defaultActiveKey="1"
+          tabBarExtraContent={{
+            right: (
+              <Tooltip
+                title={`Latest releases leaves out ${LATEST_ONLY_NOTE}.`}
+                placement="topRight"
+              >
+                <Segmented
+                  size="small"
+                  value={latestOnly ? "latest" : "all"}
+                  onChange={onReleasesChange}
+                  options={[
+                    { label: "Latest releases", value: "latest" },
+                    { label: "All datasets", value: "all" },
+                  ]}
+                />
+              </Tooltip>
+            ),
+          }}
           items={[
             {
               key: "1",
@@ -137,8 +181,12 @@ const NameIndexKey = ({ match, addError }) => {
               : []),
             {
               key: "3",
-              label: <span>Related ({count})</span>,
-              children: <RelatedNames />,
+              label: (
+                <span>Related ({relatedCount.toLocaleString()})</span>
+              ),
+              children: record && (
+                <RelatedNames nidxKey={record.nidx} latestOnly={latestOnly} />
+              ),
             },
             {
               key: "4",
@@ -147,10 +195,27 @@ const NameIndexKey = ({ match, addError }) => {
                 <UsageExtension
                   nidxKey={record.nidx}
                   endpoint="property"
+                  latestOnly={latestOnly}
                   description="Taxon properties — key/value facts such as life habit or motility — recorded for usages of this name across all ChecklistBank datasets."
+                  sortBy={[
+                    (r) => r.property,
+                    (r) => r.value,
+                    datasetSortValue,
+                  ]}
                   columns={[
-                    { title: "Property", dataIndex: "property", key: "property", width: 220 },
-                    { title: "Value", dataIndex: "value", key: "value" },
+                    {
+                      title: "Property",
+                      dataIndex: "property",
+                      key: "property",
+                      width: 220,
+                      sorter: sorterOf((r) => r.property),
+                    },
+                    {
+                      title: "Value",
+                      dataIndex: "value",
+                      key: "value",
+                      sorter: sorterOf((r) => r.value),
+                    },
                     { title: "Page", dataIndex: "page", key: "page", width: 120 },
                   ]}
                 />
@@ -163,10 +228,23 @@ const NameIndexKey = ({ match, addError }) => {
                 <UsageExtension
                   nidxKey={record.nidx}
                   endpoint="vernacular"
+                  latestOnly={latestOnly}
                   description="Common (vernacular) names recorded for usages of this name across all ChecklistBank datasets."
+                  sortBy={[datasetSortValue, (r) => r.name]}
                   columns={[
-                    { title: "Name", dataIndex: "name", key: "name" },
-                    { title: "Language", dataIndex: "language", key: "language", width: 100 },
+                    {
+                      title: "Name",
+                      dataIndex: "name",
+                      key: "name",
+                      sorter: sorterOf((r) => r.name),
+                    },
+                    {
+                      title: "Language",
+                      dataIndex: "language",
+                      key: "language",
+                      width: 100,
+                      sorter: sorterOf((r) => r.language),
+                    },
                     { title: "Transliteration", dataIndex: "latin", key: "latin" },
                     {
                       title: "Area",
@@ -183,15 +261,25 @@ const NameIndexKey = ({ match, addError }) => {
               label: "Distribution",
               children: record && (
                 <>
-                  <NidxDistributionMap nidx={record.nidx} />
+                  <NidxDistributionMap
+                    nidx={record.nidx}
+                    latestOnly={latestOnly}
+                  />
                   <UsageExtension
                     nidxKey={record.nidx}
                     endpoint="distribution"
+                    latestOnly={latestOnly}
                     description="Geographic distributions recorded for usages of this name across all ChecklistBank datasets."
+                    sortBy={[
+                      areaSortValue,
+                      (r) => r.establishmentMeans,
+                      datasetSortValue,
+                    ]}
                     columns={[
                       {
                         title: "Area",
                         key: "area",
+                        sorter: sorterOf(areaSortValue),
                         render: (text, r) => r?.area?.name,
                       },
                       {
@@ -205,6 +293,7 @@ const NameIndexKey = ({ match, addError }) => {
                         dataIndex: "establishmentMeans",
                         key: "establishmentMeans",
                         width: 160,
+                        sorter: sorterOf((r) => r.establishmentMeans),
                       },
                       {
                         title: "Status",
@@ -224,6 +313,7 @@ const NameIndexKey = ({ match, addError }) => {
                 <UsageExtension
                   nidxKey={record.nidx}
                   endpoint="media"
+                  latestOnly={latestOnly}
                   gallery
                   description="Images and other media linked to usages of this name across all ChecklistBank datasets."
                 />

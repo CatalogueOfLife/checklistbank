@@ -2,7 +2,6 @@ import { describe, it, expect } from "vitest";
 import {
   aggregateAreas,
   areaColor,
-  filterDatasets,
   isText,
   MIXED_COLOR,
   sourcesOf,
@@ -14,31 +13,6 @@ const rec = (datasetKey, gazetteer, id, extra = {}) => ({
   taxonID: `t${datasetKey}`,
   area: { gazetteer, id, name: `${gazetteer} ${id}` },
   ...extra,
-});
-
-describe("filterDatasets", () => {
-  it("keeps externals and the latest extended release of each project", () => {
-    const { kept, excluded } = filterDatasets([
-      { key: 1, origin: "external", alias: "WoRMS" },
-      { key: 2, origin: "external", alias: "COL09" },
-      { key: 3, origin: "project" },
-      { key: 10, origin: "release", sourceKey: 3 },
-      { key: 11, origin: "xrelease", sourceKey: 3 },
-      { key: 12, origin: "release", sourceKey: 3 },
-      { key: 20, origin: "release", sourceKey: 7 },
-      { key: 21, origin: "release", sourceKey: 7 },
-    ]);
-    expect([...kept].sort((a, b) => a - b)).toEqual([1, 11, 21]);
-    expect(
-      Object.fromEntries(excluded.map((e) => [e.dataset.key, e.reason]))
-    ).toEqual({
-      2: "legacy Annual Checklist",
-      3: "project",
-      10: "older release",
-      12: "older release",
-      20: "older release",
-    });
-  });
 });
 
 describe("aggregateAreas", () => {

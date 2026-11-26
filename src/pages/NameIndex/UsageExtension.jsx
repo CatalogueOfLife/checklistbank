@@ -1,31 +1,27 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { NavLink } from "react-router-dom";
-import { Table, Button, Row, Col, Space, Tooltip, Image, Empty, Card, Typography } from "antd";
-import { LeftOutlined, RightOutlined } from "@ant-design/icons";
+import {
+  Table,
+  Row,
+  Col,
+  Tooltip,
+  Image,
+  Empty,
+  Card,
+  Typography,
+  Pagination,
+  Spin,
+} from "antd";
 import withContext from "../../components/hoc/withContext";
-import axios from "axios";
-import config from "../../config";
-import { getDatasetsBatch } from "../../api/dataset";
 import { truncate } from "../../components/util";
 import { resizableComponents, useResizableColumns } from "./resizableColumns";
-import DataLoader from "dataloader";
+import { loadExtension } from "./nidxData";
+import { selectRecords } from "./releaseFilter";
+import { datasetSortValue, sorterOf, sortRows } from "./sortRows";
+import ExcludedDatasets from "./ExcludedDatasets";
 import _ from "lodash";
 
-const datasetLoader = new DataLoader((ids) => getDatasetsBatch(ids));
-// The service returns a plain list with no total count, so we fix the page
-// size at 100 and infer whether a further page exists from whether the page
-// came back full.
 const PAGE_SIZE = 100;
-
-const decorateWithDataset = (rows) =>
-  Promise.all(
-    rows.map((row) =>
-      datasetLoader.load(row.datasetKey).then((dataset) => {
-        row.dataset = dataset;
-        return row;
-      })
-    )
-  );
 
 // Gallery thumbnail: serve a resized, cached copy from the GBIF image cache,
 // but fall back to the original URL if the cache can't fetch it (e.g. Wikimedia
@@ -79,6 +75,7 @@ const datasetColumn = {
   key: "dataset",
   width: 220,
   ellipsis: { showTitle: false },
+  sorter: sorterOf(datasetSortValue),
   render: (text, record) => (
     <Tooltip title={datasetLabelText(record.dataset)}>
       <NavLink to={{ pathname: usagePath(record) }} end>
@@ -88,91 +85,84 @@ const datasetColumn = {
   ),
 };
 
+// One kind of usage extension (vernacular names, properties, distributions or
+// media) of all usages of a names index entry. All records are loaded and
+// sorted by `sortBy`, a list of functions giving the values to sort on in
+// order; with `latestOnly` only the latest releases of projects are shown.
 const UsageExtension = ({
   nidxKey,
   endpoint,
   columns,
+  sortBy = [datasetSortValue],
   gallery = false,
   description,
+  latestOnly,
   addError,
 }) => {
-  const [items, setItems] = useState([]);
+  const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [offset, setOffset] = useState(0);
-  const [hasNext, setHasNext] = useState(false);
+  const [page, setPage] = useState(1);
 
-  // Reset paging when the entry changes.
   useEffect(() => {
-    setOffset(0);
+    let cancelled = false;
+    setLoading(true);
+    setData(null);
+    loadExtension(nidxKey, endpoint)
+      .then((d) => !cancelled && setData(d))
+      .catch((err) => !cancelled && addError(err))
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
   }, [nidxKey, endpoint]);
 
+  const { records, excluded } = useMemo(() => {
+    if (!data) return { records: [], excluded: [] };
+    const sel = selectRecords(data.records, data.datasets, latestOnly);
+    return { ...sel, records: sortRows(sel.records, sortBy) };
+  }, [data, latestOnly]);
+
   useEffect(() => {
-    const getData = async () => {
-      try {
-        setLoading(true);
-        const res = await axios(
-          `${config.dataApi}nameusage/${endpoint}?nidx=${nidxKey}&offset=${offset}&limit=${PAGE_SIZE}`
-        );
-        const rows = res?.data || [];
-        await decorateWithDataset(rows);
-        // No total is returned: a full page means there may be more.
-        setHasNext(rows.length === PAGE_SIZE);
-        setItems(rows);
-        setLoading(false);
-      } catch (err) {
-        setLoading(false);
-        addError(err);
-      }
-    };
-    getData();
-  }, [nidxKey, endpoint, offset]);
+    setPage(1);
+  }, [nidxKey, endpoint, latestOnly]);
 
   // Hooks must run unconditionally (the gallery branch returns early below).
   const tableColumns = useResizableColumns([datasetColumn, ...(columns || [])]);
 
-  const pager = (
-    <Row style={{ marginTop: "10px" }} align="middle">
-      <Col flex="auto">
-        {items.length > 0 &&
-          `Showing ${(offset + 1).toLocaleString()} – ${(
-            offset + items.length
-          ).toLocaleString()}`}
-      </Col>
-      <Col>
-        <Space>
-          <Button
-            icon={<LeftOutlined />}
-            disabled={offset <= 0 || loading}
-            onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
-          >
-            Previous
-          </Button>
-          <span>Page {(Math.floor(offset / PAGE_SIZE) + 1).toLocaleString()}</span>
-          <Button
-            disabled={!hasNext || loading}
-            onClick={() => setOffset(offset + PAGE_SIZE)}
-          >
-            Next <RightOutlined />
-          </Button>
-        </Space>
-      </Col>
-    </Row>
+  const summary = data && (
+    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+      {records.length.toLocaleString()} records from{" "}
+      {new Set(records.map((r) => r.datasetKey)).size.toLocaleString()}{" "}
+      datasets
+      {data.truncated &&
+        `, from the first ${data.records.length.toLocaleString()} records only`}
+      .{" "}
+      <ExcludedDatasets excluded={excluded} />
+    </Typography.Text>
+  );
+
+  const intro = (
+    <>
+      {description && (
+        <Typography.Paragraph type="secondary" style={{ marginBottom: 4 }}>
+          {description}
+        </Typography.Paragraph>
+      )}
+      <div style={{ marginBottom: 8 }}>{summary}</div>
+    </>
   );
 
   if (gallery) {
+    const shown = records.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
     return (
-      <>
-        {description && (
-          <Typography.Paragraph type="secondary">
-            {description}
-          </Typography.Paragraph>
-        )}
-        {items.length === 0 && !loading ? (
+      <Spin spinning={loading}>
+        {intro}
+        {records.length === 0 && !loading ? (
           <Empty />
         ) : (
           <Image.PreviewGroup>
             <Row gutter={[16, 16]}>
-              {items.map((m) => (
+              {shown.map((m) => (
                 <Col key={`${m.datasetKey}_${m.id}`}>
                   <Card
                     size="small"
@@ -217,26 +207,38 @@ const UsageExtension = ({
             </Row>
           </Image.PreviewGroup>
         )}
-        {pager}
-      </>
+        {records.length > PAGE_SIZE && (
+          <Row justify="end" style={{ marginTop: 10 }}>
+            <Pagination
+              current={page}
+              pageSize={PAGE_SIZE}
+              total={records.length}
+              showSizeChanger={false}
+              onChange={setPage}
+            />
+          </Row>
+        )}
+      </Spin>
     );
   }
 
   return (
     <>
-      {description && (
-        <Typography.Paragraph type="secondary">
-          {description}
-        </Typography.Paragraph>
-      )}
+      {intro}
       <Table
         size="small"
         components={resizableComponents}
         columns={tableColumns}
-        dataSource={items}
+        dataSource={records}
         loading={loading}
         rowKey={(record) => `${record.datasetKey}_${record.id}`}
-        pagination={false}
+        pagination={{
+          current: page,
+          pageSize: PAGE_SIZE,
+          showSizeChanger: false,
+          hideOnSinglePage: true,
+          onChange: setPage,
+        }}
         expandable={{
           expandedRowRender: (record) => (
             // `dataset` is augmented client-side for the Dataset column; the
@@ -259,7 +261,6 @@ const UsageExtension = ({
           ),
         }}
       />
-      {pager}
     </>
   );
 };

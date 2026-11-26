@@ -28,6 +28,7 @@ import {
   LIVE_STATUS,
 } from "../../api/job";
 import { downloadRequestOf, downloadParamsKey } from "./searchDownload";
+import NamesIndexMatches from "./NamesIndexMatches";
 import MergedDataBadge from "../../components/MergedDataBadge";
 import config from "../../config";
 import qs from "query-string";
@@ -1421,6 +1422,12 @@ const NameSearchPage = ({
           }
         />
       )}
+      {!datasetKey &&
+        searched &&
+        params.q &&
+        (params.content || "SCIENTIFIC_NAME") === "SCIENTIFIC_NAME" && (
+          <NamesIndexMatches q={params.q} />
+        )}
       {!error && searched && (
         <Table
           size="small"

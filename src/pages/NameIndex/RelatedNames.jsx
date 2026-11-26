@@ -1,15 +1,13 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { NavLink } from "react-router-dom";
-import withRouter from "../../withRouter";
-import { Button, Row, Col, Tooltip, Table, Typography } from "antd";
+import { Tooltip, Table, Typography } from "antd";
 import withContext from "../../components/hoc/withContext";
-import axios from "axios";
-import config from "../../config";
+import { loadUsages } from "./nidxData";
+import { selectRecords } from "./releaseFilter";
+import ExcludedDatasets from "./ExcludedDatasets";
 import Classification from "../NameSearch/Classification";
 import TaxGroupIcon from "../NameSearch/TaxGroupIcon";
 import { resizableComponents, useResizableColumns } from "./resizableColumns";
-
-const limit = 500;
 
 const SYNONYM_STATUS = ["synonym", "ambiguous synonym", "misapplied"];
 
@@ -63,57 +61,30 @@ const buildFilters = (rows, valueOf, textOf, sortBy) => {
     .map(({ value, text }) => ({ value, text }));
 };
 
-const RelatedNames = ({ match, addError, rank }) => {
-  const [related, setRelated] = useState({ result: [] });
+const RelatedNames = ({ nidxKey, latestOnly, addError, rank }) => {
+  const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    const init = async () => {
-      setLoading(true);
-      setRelated({ result: [] });
-      const {
-        params: { key },
-      } = match;
-      try {
-        const res = await axios(
-          `${config.dataApi}nidx/${key}/usages?limit=${limit}`
-        );
-        if (res?.data) {
-          setRelated(res.data);
-        }
-      } catch (err) {
-        addError(err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    init();
-  }, [match?.params?.key]);
-
-  const loadMore = async () => {
+    let cancelled = false;
     setLoading(true);
-    const {
-      params: { key },
-    } = match;
-    try {
-      const offset = related.offset + related.limit;
-      const res = await axios(
-        `${config.dataApi}nidx/${key}/usages?offset=${offset}&limit=${limit}`
-      );
-      if (res?.data) {
-        setRelated({
-          ...res.data,
-          result: [...related.result, ...(res.data.result || [])],
-        });
-      }
-    } catch (err) {
-      addError(err);
-    } finally {
-      setLoading(false);
-    }
-  };
+    setData(null);
+    loadUsages(nidxKey)
+      .then((d) => !cancelled && setData(d))
+      .catch((err) => !cancelled && addError(err))
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [nidxKey]);
 
-  const rows = related?.result || [];
+  const { records: rows, excluded } = useMemo(
+    () =>
+      data
+        ? selectRecords(data.records, data.datasets, latestOnly)
+        : { records: [], excluded: [] },
+    [data, latestOnly]
+  );
   const rankOrder = (r) => (rank || []).indexOf(r);
 
   const columns = [
@@ -216,6 +187,18 @@ const RelatedNames = ({ match, addError, rank }) => {
         All name usages across every ChecklistBank dataset that share this name,
         linked via the names index.
       </Typography.Paragraph>
+      {data && (
+        <div style={{ marginBottom: 8 }}>
+          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            {rows.length.toLocaleString()} usages from{" "}
+            {new Set(rows.map((r) => r.datasetKey)).size.toLocaleString()}{" "}
+            datasets
+            {data.truncated &&
+              `, from the first ${data.records.length.toLocaleString()} usages only`}
+            . <ExcludedDatasets excluded={excluded} />
+          </Typography.Text>
+        </div>
+      )}
       <Table
         size="small"
         components={resizableComponents}
@@ -223,7 +206,11 @@ const RelatedNames = ({ match, addError, rank }) => {
         dataSource={rows}
         loading={loading}
         rowKey={(record) => `${record.datasetKey}_${record.id}`}
-        pagination={false}
+        pagination={{
+          pageSize: 100,
+          showSizeChanger: false,
+          hideOnSinglePage: true,
+        }}
         expandable={{
           rowExpandable: (record) => Boolean(record?.classification?.length),
           expandedRowRender: (record) => (
@@ -236,19 +223,9 @@ const RelatedNames = ({ match, addError, rank }) => {
           ),
         }}
       />
-      {!related?.last && related?.result?.length > 0 && (
-        <Row>
-          <Col flex="auto" />
-          <Col>
-            <Button type="link" onClick={loadMore}>
-              Load more
-            </Button>
-          </Col>
-        </Row>
-      )}
     </>
   );
 };
 
 const mapContextToProps = ({ addError, rank }) => ({ addError, rank });
-export default withContext(mapContextToProps)(withRouter(RelatedNames));
+export default withContext(mapContextToProps)(RelatedNames);

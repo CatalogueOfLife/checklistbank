@@ -103,6 +103,12 @@ Major route groups:
 - `/vocabulary/geotime` (`GeoTime.jsx`) shows the vocabulary as a time scale or as the usual cards, kept in `?view=`. The selected time span is the anchor, so links work in both views. The scale is one table with one row per time span without children, so rows don't show its length. `buildScale` in `geotimeLayout.js` works out the cells.
 - The official chart colours come from the `color` field of the API. `lighten` in `geotimeLayout.js` makes them paler for display: change its `white` default to adjust all of them. The scale scrolls in its own box because `overflowX` on the layout's `Content` stops anything sticking to the window.
 
+### Names index pages
+
+- The tabs of `/namesindex/:key` (`src/pages/NameIndex/`) load all usages and usage extensions of an entry in the browser (`nidxData.js`, cached per entry), as the services can't filter by dataset origin or sort. The map and table of the Distribution tab share one load.
+- By default they show only the latest release and extended release of each project, leaving out projects and the legacy Annual Checklists (`releaseFilter.js`); `?releases=all` shows everything.
+- The GBIF occurrence layer of the map uses the entry's taxon id in the latest COL extended release, which GBIF indexes as checklist `7ddf754f-…`. GBIF calls use `fetch`, so no login token goes to GBIF.
+
 ### Component Organization
 
 - **pages/** - Top-level route components (DatasetList, DatasetKey, Admin, project/, tools/, etc.)

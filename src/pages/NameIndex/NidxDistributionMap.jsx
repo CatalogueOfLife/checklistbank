@@ -1,10 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { NavLink } from "react-router-dom";
-import { Popover, Spin, Typography } from "antd";
+import { Checkbox, Popover, Spin, Typography } from "antd";
 import axios from "axios";
 import config from "../../config";
 import history from "../../history";
-import { getDatasetsBatch } from "../../api/dataset";
 import withContext from "../../components/hoc/withContext";
 import { BASEMAP_STYLE, maplibregl } from "../Taxon/DistributionsMap/mapSetup";
 import {
@@ -19,51 +18,43 @@ import {
 import {
   aggregateAreas,
   areaColor,
-  filterDatasets,
   isText,
   MIXED_COLOR,
   sourcesOf,
 } from "./distributionAggregation";
+import { gbifTileUrl, loadExtension, loadGbif } from "./nidxData";
+import { selectRecords } from "./releaseFilter";
 
 // A map of all distributions recorded for usages of a names index entry, one
 // shape per area, coloured by the establishment means the datasets agree on.
 // Clicking an area lists the datasets reporting it.
 
-const PAGE = 1000;
-// Stops paging through a name with an extreme number of records.
-const MAX_RECORDS = 20000;
 const SOURCE = "nidx-distributions";
 const FILL = "nidx-distributions-fill";
 const LINE = "nidx-distributions-line";
+const GBIF = "nidx-gbif";
+const GBIF_VISIBLE = "nidx-gbif-visible";
+
+const readGbifVisible = () => {
+  try {
+    return localStorage.getItem(GBIF_VISIBLE) !== "false";
+  } catch (e) {
+    return true;
+  }
+};
+const writeGbifVisible = (v) => {
+  try {
+    localStorage.setItem(GBIF_VISIBLE, String(v));
+  } catch (e) {
+    // private window or blocked storage
+  }
+};
 
 const LEGEND = [
   ...ESTABLISHMENT_MEANS,
   { key: "none", label: "No establishment means", color: MISSING_COLOR },
   { key: "mixed", label: "Datasets disagree", color: MIXED_COLOR },
 ];
-
-// Pages until an empty page: the service can return short pages before the
-// last one, so a short page doesn't mean there is nothing more.
-const loadRecords = async (nidx) => {
-  const records = [];
-  for (let offset = 0; offset < MAX_RECORDS; offset += PAGE) {
-    const res = await axios(
-      `${config.dataApi}nameusage/distribution?nidx=${nidx}&offset=${offset}&limit=${PAGE}`
-    );
-    const rows = res?.data || [];
-    if (rows.length === 0) return { records, truncated: false };
-    records.push(...rows);
-  }
-  return { records, truncated: true };
-};
-
-const loadDatasets = async (keys) => {
-  const chunks = [];
-  for (let i = 0; i < keys.length; i += 100)
-    chunks.push(keys.slice(i, i + 100));
-  const lists = await Promise.all(chunks.map((c) => getDatasetsBatch(c)));
-  return lists.flat();
-};
 
 const areaUrl = (a) =>
   `/vocabulary/area/${a.gazetteer}:${encodeURIComponent(a.id)}`;
@@ -154,7 +145,7 @@ const routeLinks = (e) => {
   history.push(a.getAttribute("href"));
 };
 
-const NidxDistributionMap = ({ nidx, addError }) => {
+const NidxDistributionMap = ({ nidx, latestOnly, addError }) => {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const areasRef = useRef(new Map());
@@ -162,6 +153,20 @@ const NidxDistributionMap = ({ nidx, addError }) => {
   const [webglFailed, setWebglFailed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState(null);
+  const [gbif, setGbif] = useState(null);
+  const [gbifVisible, setGbifVisible] = useState(readGbifVisible);
+
+  // The GBIF occurrences of the entry's COL taxon.
+  useEffect(() => {
+    let cancelled = false;
+    setGbif(null);
+    loadGbif(nidx)
+      .then((g) => !cancelled && setGbif(g))
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [nidx]);
 
   // Records, dataset metadata and shapes of a names index entry.
   useEffect(() => {
@@ -170,18 +175,15 @@ const NidxDistributionMap = ({ nidx, addError }) => {
       setLoading(true);
       setData(null);
       try {
-        const { records, truncated } = await loadRecords(nidx);
-        const keys = [...new Set(records.map((r) => r.datasetKey))];
-        const metas = await loadDatasets(keys);
-        const datasets = new Map(keys.map((k, i) => [k, metas[i]]));
-        // Datasets without metadata stay in.
-        const { kept, excluded } = filterDatasets(metas.filter(Boolean));
-        keys.forEach((k) => {
-          if (!datasets.get(k)) kept.add(k);
-        });
-        const shown = records
-          .filter((r) => kept.has(r.datasetKey))
-          .map((r) => ({ ...r, dataset: datasets.get(r.datasetKey) }));
+        const { records, datasets, truncated } = await loadExtension(
+          nidx,
+          "distribution"
+        );
+        const { records: shown } = selectRecords(
+          records,
+          datasets,
+          latestOnly
+        );
         const areas = aggregateAreas(shown);
         const shapes = await pool(areas, 6, fetchShape);
         if (cancelled) return;
@@ -192,7 +194,6 @@ const NidxDistributionMap = ({ nidx, addError }) => {
             shown.filter((r) => !isText(r)).map((r) => r.datasetKey)
           ).size,
           textCount: shown.filter(isText).length,
-          excluded,
           truncated,
           total: records.length,
         });
@@ -206,7 +207,7 @@ const NidxDistributionMap = ({ nidx, addError }) => {
     return () => {
       cancelled = true;
     };
-  }, [nidx]);
+  }, [nidx, latestOnly]);
 
   // Mount the map once.
   useEffect(() => {
@@ -326,6 +327,39 @@ const NidxDistributionMap = ({ nidx, addError }) => {
     }
   }, [styleReady, data]);
 
+  // GBIF occurrences as density hexagons above the areas.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!styleReady || !map) return;
+    if (map.getLayer(GBIF)) map.removeLayer(GBIF);
+    if (map.getSource(GBIF)) map.removeSource(GBIF);
+    if (!gbif?.count) return;
+    map.addSource(GBIF, {
+      type: "raster",
+      tileSize: 256,
+      tiles: [gbifTileUrl(gbif.col.id)],
+      attribution: `<a href="${esc(gbif.searchUrl)}" target="_blank" rel="noopener">GBIF</a> occurrence data`,
+    });
+    map.addLayer({
+      id: GBIF,
+      type: "raster",
+      source: GBIF,
+      paint: { "raster-opacity": 0.9 },
+      layout: { visibility: gbifVisible ? "visible" : "none" },
+    });
+  }, [styleReady, gbif]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (map?.getLayer(GBIF)) {
+      map.setLayoutProperty(
+        GBIF,
+        "visibility",
+        gbifVisible ? "visible" : "none"
+      );
+    }
+  }, [gbifVisible]);
+
   const usedColors = useMemo(
     () =>
       new Set(
@@ -358,7 +392,7 @@ const NidxDistributionMap = ({ nidx, addError }) => {
   );
 
   // Nothing to map: the table below says it all. The map stays mounted, hidden.
-  const empty = !loading && data && mappedCount === 0;
+  const empty = !loading && data && mappedCount === 0 && !gbif?.count;
 
   return (
     <div style={{ marginBottom: 16, display: empty ? "none" : undefined }}>
@@ -368,6 +402,42 @@ const NidxDistributionMap = ({ nidx, addError }) => {
             ref={containerRef}
             style={{ height: 420, width: "100%", background: "#f5f5f5" }}
           />
+          {gbif && (
+            <div
+              style={{
+                position: "absolute",
+                top: 8,
+                right: 8,
+                zIndex: 1,
+                background: "#fff",
+                borderRadius: 4,
+                boxShadow: "0 1px 4px rgba(0,0,0,0.2)",
+                padding: "4px 8px",
+                fontSize: 12,
+              }}
+            >
+              <Checkbox
+                checked={gbifVisible && gbif.count > 0}
+                disabled={!gbif.count}
+                onChange={(e) => {
+                  setGbifVisible(e.target.checked);
+                  writeGbifVisible(e.target.checked);
+                }}
+                style={{ fontSize: 12 }}
+              >
+                GBIF occurrences
+              </Checkbox>
+              {gbif.count > 0 ? (
+                <a href={gbif.searchUrl} target="_blank" rel="noreferrer">
+                  {gbif.count.toLocaleString()}
+                </a>
+              ) : (
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  none for COL {gbif.col.id}
+                </Typography.Text>
+              )}
+            </div>
+          )}
           {usedColors.size > 0 && (
             <div
               style={{
@@ -434,25 +504,6 @@ const NidxDistributionMap = ({ nidx, addError }) => {
           )}
           {data.textCount > 0 &&
             `${data.textCount.toLocaleString()} free text distributions not mapped. `}
-          {data.excluded.length > 0 && (
-            <Popover
-              title="Datasets left out of the map"
-              content={list(
-                data.excluded.map(({ dataset: d, reason }) => (
-                  <li key={d.key}>
-                    <NavLink to={`/dataset/${d.key}`}>
-                      {datasetName(d, d.key)}
-                    </NavLink>{" "}
-                    <Typography.Text type="secondary">{reason}</Typography.Text>
-                  </li>
-                ))
-              )}
-            >
-              <a>{data.excluded.length.toLocaleString()} datasets left out</a>
-            </Popover>
-          )}
-          {data.excluded.length > 0 &&
-            ": projects, legacy Annual Checklists and all but the latest release of a project, which repeat the same areas."}
         </Typography.Text>
       )}
     </div>
