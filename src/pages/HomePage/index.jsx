@@ -14,6 +14,7 @@ const { Title, Paragraph } = Typography;
 const MIN_NAME_QUERY = 3;
 import withContext from "../../components/hoc/withContext";
 import Hero from "./Hero"
+import DatasetSuggest from "./DatasetSuggest";
 import axios from "axios";
 
 const HomePage = () => {
@@ -21,11 +22,6 @@ const HomePage = () => {
   const [nameQuery, setNameQuery] = useState("");
   const [nameError, setNameError] = useState(null);
   const [error, setError] = useState(null);
-
-  const searchDatasets = (value) => {
-    const q = (value || "").trim();
-    navigate(q ? `/dataset?q=${encodeURIComponent(q)}` : "/dataset");
-  };
 
   const searchNames = (value) => {
     const q = (value || "").trim();
@@ -116,13 +112,7 @@ const HomePage = () => {
             <Paragraph type="secondary" style={{ marginBottom: 8 }}>
               Find checklists by title, organisation, taxonomic scope and more.
             </Paragraph>
-            <Search
-              placeholder="e.g. World Spider Catalog"
-              enterButton="Search"
-              size="large"
-              allowClear
-              onSearch={searchDatasets}
-            />
+            <DatasetSuggest placeholder="e.g. World Spider Catalog" />
             <Paragraph style={{ marginTop: 8, marginBottom: 0 }}>
               <NavLink to="/dataset">Browse all datasets →</NavLink>
             </Paragraph>
