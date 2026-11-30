@@ -308,7 +308,6 @@ const DatasetMeta = ({
       )}
       {displayData && (
         <div style={{ textAlign: "right" }}>
-          {displayData.gbifKey && <GbifLink gbifKey={displayData.gbifKey} />}
           <Yaml datasetKey={displayData.key} />
           <Eml datasetKey={displayData.key} />
           <BibTex datasetKey={displayData.key} />
@@ -501,7 +500,15 @@ const DatasetMeta = ({
           </PresentationItem>
 
           <PresentationItem label="Origin">
-            {displayData.origin}
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 16 }}>
+              {displayData.origin}
+              {displayData.gbifKey && (
+                <GbifLink
+                  gbifKey={displayData.gbifKey}
+                  registered={displayData.gbifRegistered}
+                />
+              )}
+            </span>
           </PresentationItem>
           <PresentationItem label="Type">{displayData.type}</PresentationItem>
           <PresentationItem label="License">

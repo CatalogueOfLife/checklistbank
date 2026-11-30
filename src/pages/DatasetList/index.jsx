@@ -60,7 +60,7 @@ const PAGE_SIZE = 25;
 // parseSearch() normalizes incoming keys to their canonical casing before we use/forward them.
 const DATASET_SEARCH_PARAMS = [
   "q", "alias", "code", "private", "releasedFrom", "contributesTo",
-  "hasSourceDataset", "hasGbifKey", "gbifKey", "gbifPublisherKey", "publisher",
+  "hasSourceDataset", "hasGbifKey", "gbifRegistered", "gbifKey", "gbifPublisherKey", "publisher",
   "lastImportState", "editor", "reviewer", "origin", "type", "license",
   "group", "rowType", "modified", "modifiedBefore", "modifiedBy",
   "created", "createdBefore", "createdBy", "issued", "issuedBefore",
@@ -507,6 +507,18 @@ const DatasetList = ({
       },
     },
     {
+      // when ChecklistBank registered the dataset in GBIF, empty for all others
+      // incl. datasets synced from GBIF
+      title: "GBIF Registered",
+      dataIndex: "gbifRegistered",
+      key: "gbifRegistered",
+      width: 130,
+      filterMultiple: false,
+      render: (date) => {
+        return formatTime(date, "MMM Do YYYY");
+      },
+    },
+    {
       title: "",
       dataIndex: "private",
       key: "private",
@@ -570,6 +582,17 @@ const DatasetList = ({
   } else {
     defaultColumns[14].filteredValue = null;
   }
+
+  // GBIF Registered: a single choice, sent as gbifRegistered=true|false
+  const gbifRegisteredColumn = defaultColumns.find((c) => c.key === "gbifRegistered");
+  gbifRegisteredColumn.filters = [
+    { text: "Registered by ChecklistBank", value: "true" },
+    { text: "Not registered by ChecklistBank", value: "false" },
+  ];
+  gbifRegisteredColumn.filteredValue =
+    params.gbifRegistered !== undefined && params.gbifRegistered !== ""
+      ? [String(params.gbifRegistered)]
+      : null;
 
   const groupDepths = computeGroupDepths(taxGroup);
   defaultColumns[9].filters = taxGroup
