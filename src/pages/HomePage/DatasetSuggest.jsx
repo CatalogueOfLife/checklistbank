@@ -26,12 +26,13 @@ const DatasetSuggest = ({ placeholder }) => {
       debounce((q) => {
         const req = ++latest.current;
         axios(
-          `${config.dataApi}dataset?q=${encodeURIComponent(
+          `${config.dataApi}dataset/suggest?q=${encodeURIComponent(
             q
-          )}&limit=${LIMIT}&full=false`
+          )}&limit=${LIMIT}`
         )
           .then((res) => {
-            if (req === latest.current) setDatasets(res?.data?.result || []);
+            if (req === latest.current)
+              setDatasets(Array.isArray(res?.data) ? res.data : []);
           })
           .catch(() => {
             if (req === latest.current) setDatasets([]);
@@ -97,7 +98,6 @@ const DatasetSuggest = ({ placeholder }) => {
         <Text type="secondary" style={{ fontSize: "0.85em" }}>
           [{d.key}] {d.origin}
           {d.version ? ` · ${d.version}` : ""}
-          {d.size ? ` · ${d.size.toLocaleString()} records` : ""}
         </Text>
       </div>
     ),
