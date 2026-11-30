@@ -34,7 +34,7 @@ const DatasetAutocomplete = ({
           }dataset/${contributesTo}/source/suggest?merge=${merge}&q=${encodeURIComponent(
             q
           )}`
-        : `${config.dataApi}dataset?q=${encodeURIComponent(q)}&limit=30${
+        : `${config.dataApi}dataset/suggest?q=${encodeURIComponent(q)}&limit=30${
             origin
               ? (Array.isArray(origin) ? origin : [origin])
                   .map((o) => "&origin=" + o)

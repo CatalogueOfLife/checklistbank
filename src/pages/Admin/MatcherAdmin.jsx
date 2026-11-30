@@ -190,7 +190,7 @@ const MatcherAdmin = () => {
                 style={{ marginTop: 16 }}
                 extra={
                   <Space>
-                    {dataset.privat && (
+                    {dataset.private && (
                       <Popconfirm
                         title="Delete this matcher? It is rebuilt the next time somebody matches against this private dataset."
                         onConfirm={() => deleteMatcher(dataset.key)}
@@ -213,7 +213,7 @@ const MatcherAdmin = () => {
                   <NavLink to={{ pathname: `/dataset/${dataset.key}/names` }} end>
                     {dataset.alias || dataset.title} [{dataset.key}]
                   </NavLink>
-                  {dataset.privat && (
+                  {dataset.private && (
                     <Tag color="purple" style={{ marginLeft: 8 }}>
                       private
                     </Tag>

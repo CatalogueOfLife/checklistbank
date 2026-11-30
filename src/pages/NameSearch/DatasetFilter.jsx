@@ -39,12 +39,12 @@ const DatasetFilter = ({ value, facetOptions, onChange, loadDataset }) => {
       _.debounce((q) => {
         const request = ++requestRef.current;
         axios(
-          `${config.dataApi}dataset?q=${encodeURIComponent(q)}&limit=20`
+          `${config.dataApi}dataset/suggest?q=${encodeURIComponent(q)}&limit=20`
         )
           .then((res) => {
             if (request !== requestRef.current) return;
             setSuggestions(
-              (res?.data?.result || []).map((ds) => ({
+              (Array.isArray(res?.data) ? res.data : []).map((ds) => ({
                 value: String(ds.key),
                 label: datasetLabel(ds),
               }))
