@@ -500,8 +500,12 @@ const DatasetMeta = ({
           </PresentationItem>
 
           <PresentationItem label="Origin">
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 16 }}>
-              {displayData.origin}
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+              <span>
+                {displayData.origin}
+                {displayData.gbifKey && displayData.gbifRegistered &&
+                  `, registered with GBIF on ${formatTime(displayData.gbifRegistered, "LL")}`}
+              </span>
               {displayData.gbifKey && (
                 <GbifLink
                   gbifKey={displayData.gbifKey}
