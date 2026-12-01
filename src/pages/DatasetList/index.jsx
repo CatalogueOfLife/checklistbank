@@ -509,7 +509,7 @@ const DatasetList = ({
     {
       // when ChecklistBank registered the dataset in GBIF, empty for all others
       // incl. datasets synced from GBIF
-      title: "GBIF Registered",
+      title: "Registered",
       dataIndex: "gbifRegistered",
       key: "gbifRegistered",
       width: 130,
@@ -583,11 +583,11 @@ const DatasetList = ({
     defaultColumns[14].filteredValue = null;
   }
 
-  // GBIF Registered: a single choice, sent as gbifRegistered=true|false
+  // Registered (in GBIF by ChecklistBank): a single choice, sent as gbifRegistered=true|false
   const gbifRegisteredColumn = defaultColumns.find((c) => c.key === "gbifRegistered");
   gbifRegisteredColumn.filters = [
-    { text: "Registered by ChecklistBank", value: "true" },
-    { text: "Not registered by ChecklistBank", value: "false" },
+    { text: "Registered", value: "true" },
+    { text: "Not registered", value: "false" },
   ];
   gbifRegisteredColumn.filteredValue =
     params.gbifRegistered !== undefined && params.gbifRegistered !== ""
