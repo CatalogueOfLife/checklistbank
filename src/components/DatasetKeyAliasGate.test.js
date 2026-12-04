@@ -18,6 +18,8 @@ describe("isDatasetAlias", () => {
     expect(isDatasetAlias("gbif-ac5f72cf-172d-4eb4-ad8c-db66ea1c78e5")).toBe(true);
     expect(isDatasetAlias("COL2024")).toBe(true);
     expect(isDatasetAlias("COL24.1XR")).toBe(true);
+    expect(isDatasetAlias("COL27.1Base")).toBe(true);
+    expect(isDatasetAlias("COL26Base")).toBe(true);
     expect(isDatasetAlias("3LR")).toBe(true);
     expect(isDatasetAlias("3LXRC")).toBe(true);
     expect(isDatasetAlias("3R267")).toBe(true);

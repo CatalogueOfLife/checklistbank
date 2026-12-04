@@ -121,14 +121,18 @@ We synchronise ChecklistBank with the [checklist datasets in GBIF]({{GBIF_URL}}d
 Instead of a dataset key, the API also accepts a few aliases that find releases without knowing their key.
 All you need is the key `{PROJECT_KEY}` of the [project](projects):
 
-- `{PROJECT_KEY}LR`: the latest public release of a project, e.g. the latest COL checklist: https://api.checklistbank.org/dataset/3LR
-- `{PROJECT_KEY}LXR`: the latest public extended release of a project, e.g. the latest COL XR: https://api.checklistbank.org/dataset/3LXR
+- `{PROJECT_KEY}LR`: the latest public release of a project, e.g. the latest COL base release: https://api.checklistbank.org/dataset/3LR
+- `{PROJECT_KEY}LXR`: the latest public extended release of a project, e.g. the latest COL checklist: https://api.checklistbank.org/dataset/3LXR
 - `{PROJECT_KEY}LRC` and `{PROJECT_KEY}LXRC`: the latest release candidate, which is still private and needs authentication
 - `{PROJECT_KEY}R{ATTEMPT}`: the release of a project with the given import attempt, e.g. https://api.checklistbank.org/dataset/3R629
 
-The annual editions of the Catalogue of Life can also be addressed by their year:
+The releases of the Catalogue of Life can also be addressed by their alias:
 
-- `COL{YEAR}`: the annual COL checklist of the given year, e.g. https://api.checklistbank.org/dataset/COL2025
+- `COL{YEAR}`: the annual release of the given year, e.g. https://api.checklistbank.org/dataset/COL2025
+- `COL{YY}.{MONTH}`: a monthly release, e.g. https://api.checklistbank.org/dataset/COL26.5
+
+From the annual release 2026 on, these aliases name the extended release, which COL publishes as its checklist; before, they named the base release, so `COL2025` and `COL26.5` are base releases.
+Append `XR` for the extended release or `Base` for the base release to get the same kind under either naming, e.g. `COL26.11XR` and `COL26.11Base`, or `COL26Base` for the base release of the annual release 2026.
 
 Datasets registered in GBIF can be addressed by their GBIF key: `gbif-{UUID}`, e.g. https://api.checklistbank.org/dataset/gbif-d7dddbf4-2cf0-4f39-9b2a-bb099caae36c
 
