@@ -5,7 +5,7 @@ import TaxonFormControl from "../../../components/TaxonFormControl";
 import DatasetFormControl from "../../../components/DatasetFormControl";
 import ErrorMsg from "../../../components/ErrorMsg";
 import SectorSettingsFields from "../../../components/SectorSettings/SectorSettingsFields";
-import { cleanSettings } from "../../../components/SectorSettings/settingsMeta";
+import { sectorFromForm } from "../../../components/SectorSettings/settingsMeta";
 import { getEffectiveSettings, getProfiles } from "../../../api/sector";
 import _ from "lodash";
 import axios from "axios";
@@ -117,20 +117,20 @@ const SectorForm = ({ sector, rank, onError, projectKey, onSubmit }) => {
   };
 
   const submitData = (values) => {
-    // Inherit, empty lists and blank strings go out as null so the profiles apply
-    const body = { ...values, ...cleanSettings(values) };
+    // The PUT replaces the whole sector, so it sends the saved one with the form values on top
+    const body = sectorFromForm(sector ? saved : null, values);
     if (sector) {
       axios
         .put(
           `${config.dataApi}dataset/${sector.datasetKey}/sector/${sector.id}`,
-          { ...saved, ...body }
+          body
         )
         .then(() => {
           notification.open({
             title: "Sector updated",
             description: "Sector updated",
           });
-          setSaved((prev) => ({ ...prev, ...body }));
+          setSaved(body);
           loadEffective();
           if (onSubmit && typeof onSubmit === "function") {
             onSubmit(body);
@@ -164,13 +164,16 @@ const SectorForm = ({ sector, rank, onError, projectKey, onSubmit }) => {
   };
 
   const initialValues = {
-    ranks: [],
-    entities: [],
-    nameTypes: [],
-    nameStatusExclusion: [],
-    taxonomicStatusExclusion: [],
     useXRelease: true,
     ...sector,
+    settings: {
+      ranks: [],
+      entities: [],
+      nameTypes: [],
+      nameStatusExclusion: [],
+      taxonomicStatusExclusion: [],
+      ...sector?.settings,
+    },
   };
   return (
     <>
@@ -288,7 +291,8 @@ const SectorForm = ({ sector, rank, onError, projectKey, onSubmit }) => {
           modes={mode ? [mode] : []}
           rankOptions={sectorDatasetRanks}
           effective={effective}
-          own={saved || {}}
+          own={saved?.settings || {}}
+          namePrefix={["settings"]}
           profiles={profiles}
           profilesPath={`/project/${sector?.datasetKey || projectKey}/sector/profiles`}
           formItemLayout={formItemLayout}

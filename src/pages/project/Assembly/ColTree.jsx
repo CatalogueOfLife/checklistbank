@@ -864,28 +864,11 @@ const ColTree = (props) => {
         status: _.get(node, "taxon.status"),
         parent: _.get(node, "taxon.parentId"),
       };
-      const {
-        datasetKey,
-        id,
-        mode,
-        originalSubjectId,
-        subjectDatasetKey,
-        subject,
-      } = sector;
-      const updatedSector = {
-        datasetKey,
-        id,
-        mode,
-        originalSubjectId,
-        subjectDatasetKey,
-        subject,
-        target,
-      };
-      return axios
-        .put(
-          `${config.dataApi}dataset/${sector.datasetKey}/sector/${sector.id}`,
-          updatedSector
-        )
+      // The PUT replaces the whole sector, so it sends the stored one with the new target:
+      // sending only some properties emptied its settings, priority and note
+      const sectorUrl = `${config.dataApi}dataset/${sector.datasetKey}/sector/${sector.id}`;
+      return axios(sectorUrl)
+        .then((res) => axios.put(sectorUrl, { ...res.data, target }))
         .then((res) => {
           dragNode.title.props.reloadSelfAndSiblings();
           node.title.props

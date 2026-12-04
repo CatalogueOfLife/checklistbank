@@ -6,6 +6,7 @@ import {
   isSet,
   cleanSettings,
   compactSettings,
+  sectorFromForm,
   setSettingNames,
   parseSources,
   inheritedPart,
@@ -115,6 +116,35 @@ describe("cleanSettings", () => {
 
   it("copes with no values", () => {
     expect(cleanSettings(undefined)).toEqual({});
+  });
+});
+
+describe("sectorFromForm", () => {
+  it("nests the settings and keeps the rest of the saved sector", () => {
+    const saved = { id: 4, mode: "attach", note: "n", settings: { code: "zoological" } };
+    expect(sectorFromForm(saved, { mode: "merge", settings: { ranks: ["genus"] } })).toEqual({
+      id: 4,
+      mode: "merge",
+      note: "n",
+      settings: { code: "zoological", ranks: ["genus"] },
+    });
+  });
+
+  it("sends a cleared setting as null so the profiles apply", () => {
+    const saved = { id: 4, settings: { ranks: ["genus"], nameFilter: "^A" } };
+    expect(sectorFromForm(saved, { settings: { ranks: [], nameFilter: " " } }).settings).toEqual({
+      ranks: null,
+      nameFilter: null,
+    });
+  });
+
+  it("never sends a setting flat", () => {
+    const body = sectorFromForm(null, { mode: "attach", settings: { createImplicitNames: false } });
+    expect(body).toEqual({ mode: "attach", settings: { createImplicitNames: false } });
+  });
+
+  it("sends empty settings for a new sector without any", () => {
+    expect(sectorFromForm(undefined, { mode: "attach" })).toEqual({ mode: "attach", settings: {} });
   });
 });
 

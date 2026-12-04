@@ -37,10 +37,9 @@ const userLoader = new DataLoader((ids) => getUsersBatch(ids));
 // the page counts groups of sectors, not sectors
 const PAGE_SIZE = 20;
 
-// sector properties that tell apart sectors sharing a subject, rendered verbatim
-const FILTER_PROPS = [
-  "priority",
-  "placeholderRank",
+// sector properties and settings that tell apart sectors sharing a subject, rendered verbatim
+const FILTER_PROPS = ["priority", "placeholderRank"];
+const FILTER_SETTINGS = [
   "ranks",
   "entities",
   "nameTypes",
@@ -55,13 +54,17 @@ const filterColumn = {
   key: "filters",
   width: 250,
   render: (text, record) =>
-    FILTER_PROPS.filter(
-      (p) => !_.isNil(record?.[p]) && !(_.isArray(record[p]) && record[p].length === 0)
-    ).map((p) => (
-      <Tag key={p} style={{ marginBottom: "4px", whiteSpace: "normal" }}>
-        {p}: {_.isArray(record[p]) ? record[p].join(", ") : String(record[p])}
-      </Tag>
-    )),
+    [
+      ...FILTER_PROPS.map((p) => [p, record?.[p]]),
+      // a sector carries its sync settings nested in settings
+      ...FILTER_SETTINGS.map((p) => [p, record?.settings?.[p]]),
+    ]
+      .filter(([, v]) => !_.isNil(v) && !(_.isArray(v) && v.length === 0))
+      .map(([p, v]) => (
+        <Tag key={p} style={{ marginBottom: "4px", whiteSpace: "normal" }}>
+          {p}: {_.isArray(v) ? v.join(", ") : String(v)}
+        </Tag>
+      )),
 };
 
 const SectorDuplicates = ({ projectKey, location, addError }) => {

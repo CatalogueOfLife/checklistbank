@@ -77,6 +77,18 @@ export const cleanSettings = (values) =>
     ])
   );
 
+// The sector to send for some form values. A sector carries its settings nested in settings, like a profile;
+// sent flat they are ignored and the PUT empties them. The form's settings replace the stored ones, every
+// "not set" one as null so the profiles apply; settings the form doesn't show for the mode are kept.
+export const sectorFromForm = (saved, values) => {
+  const { settings, ...rest } = values ?? {};
+  return {
+    ...(saved ?? {}),
+    ...rest,
+    settings: { ...(saved?.settings ?? {}), ...cleanSettings(settings) },
+  };
+};
+
 // Only the settings that are set, e.g. for the settings object of a profile
 export const compactSettings = (settings) =>
   Object.fromEntries(Object.entries(cleanSettings(settings)).filter(([, v]) => v !== null));
