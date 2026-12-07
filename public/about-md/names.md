@@ -25,6 +25,9 @@ Real data holds much more than latin binomials. Every name is classified by its 
 Scientific and informal names are parsed into their parts. All other types keep the name only as a whole, in the
 scientific name.
 
+A dataset can also declare the type of a name, which is needed for labels that are no scientific name at all, like
+*Large mammal*: see [declared name types](#declared-name-types).
+
 ### Informal names
 
 An informal name is only semistructured: it cannot be parsed completely, but it always starts with a real taxon it
@@ -274,6 +277,7 @@ the same way, but some columns have a different name in `NameUsage` because the 
 |---|---|---|
 | scientific name, authorship | `scientificName`, `authorship` | the same |
 | rank, code | `rank`, `code` | the same |
+| name type | `type` | `nameType` |
 | name atoms | `uninomial`, `genus` (or `genericName`), `infragenericEpithet`, `specificEpithet`, `infraspecificEpithet`, `cultivarEpithet` | the same, but `genericName` instead of `genus` |
 | author atoms | `combinationAuthorship`, `combinationExAuthorship`, `combinationAuthorshipYear`, `basionymAuthorship`, `basionymExAuthorship`, `basionymAuthorshipYear` | the same |
 | hybrid part, original spelling | `notho`, `originalSpelling` | the same |
@@ -292,6 +296,7 @@ A DwC-A `Taxon` record has no uninomial and no author atoms:
 | scientific name, authorship | `scientificName`, `scientificNameAuthorship` |
 | rank | `taxonRank`, else `verbatimTaxonRank` |
 | code | `nomenclaturalCode` |
+| name type | `col:nameType` (`https://terms.catalogueoflife.org/nameType`), as Darwin Core has no term for it |
 | name atoms | `genericName` (or `genus`), `infragenericEpithet`, `specificEpithet`, `infraspecificEpithet`, `cultivarEpithet` |
 | nomenclatural status | `nomenclaturalStatus` |
 | year of publication | `namePublishedInYear` |
@@ -302,8 +307,25 @@ For a genus or a higher rank the `genus` term is read as the uninomial, flagged 
 
 A TextTree line holds the whole name, including its authorship, with the rank in square brackets after it:
 `Abies alba Mill. [species]`. The nomenclatural code comes from a `CODE` info item and is inherited by all names below
-it; a `NOM` info item gives the nomenclatural status. TextTree has no atoms, so the interpretation always parses the
-name line.
+it; a `NOM` info item gives the nomenclatural status. An `NT` info item declares the name type, e.g.
+`Large mammal [unranked] {NT=other}`. Unlike `CODE` it is not inherited. TextTree has no atoms, so the interpretation
+parses the name line, unless `NT` declares a type that is not parsable.
+
+#### Declared name types
+
+A name declared to be `other`, `identifier`, `formula` or `placeholder` is never parsed. It keeps its scientific name,
+authorship, rank and code exactly as given, only with its whitespace normalised, and any name atoms are ignored. No
+parser issues are raised, e.g. no `UNPARSABLE_NAME`. Use this for labels that are no scientific names, e.g.
+*Large mammal*, which the parser would otherwise read as a species even with the rank `unranked`. A name declared
+`scientific` or `informal` is parsed as any other; if the parser finds another type, the parser wins.
+
+Values are case insensitive, and a few aliases are understood: `unparsed`, `label` and `free text` mean `other`, `otu`
+and `bin` mean `identifier`. A value that cannot be read is flagged `NAME_TYPE_INVALID` and ignored, so the name is
+parsed.
+
+| ColDP NameUsage | TextTree |
+|---|---|
+| `scientificName` Large mammal, `rank` unranked, `nameType` other | `Large mammal [unranked] {NT=other}` |
 
 ### 2. Dataset settings
 
@@ -318,6 +340,9 @@ A few dataset settings, set by the editors of a dataset, change how its names ar
 | extinct | a rank: all taxa of this rank or below are extinct |
 
 ### 3. Name atoms or scientific name
+
+A name with a [declared type](#declared-name-types) that is not parsable skips this and the next two steps: it is taken
+as given.
 
 Name atoms are used when they are preferred, or when no scientific name is given at all - and only if they are
 complete for the rank of the record:
@@ -470,6 +495,7 @@ Many more examples of how a name string is parsed, for every name type, are in t
 | DwC-A: `scientificName` † Mammuthus primigenius (Blumenbach, 1799), `taxonomicStatus` accepted | extinct taxon *Mammuthus primigenius* (Blumenbach, 1799), zoological code (inferred) |
 | TextTree: `Boyeria vinosa [sic] (Say, 1840) [species]` | species *Boyeria vinosa* (Say, 1840), original spelling, zoological code (inferred) |
 | DwC-A: `scientificName` BOLD:AAA1234 | unparsed name of type `IDENTIFIER` |
+| TextTree: `Large mammal [unranked] {NT=other}` | name *Large mammal* of type `OTHER`, rank unranked, not parsed. Without `NT` the same line becomes the species *Large mammal* |
 
 ### Matching and the name parser
 

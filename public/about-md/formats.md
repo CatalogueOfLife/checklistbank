@@ -154,7 +154,7 @@ Pinales [order]
 
 An `extended` download adds the ID of every name and further information as key value pairs in curly brackets:
 the nomenclatural code (`CODE`), the publishedIn reference (`PUB`), further references (`REF`), environments (`ENV`), the temporal range (`CHRONO`),
-vernacular names (`VERN`), distributions with a standard area code (`DIST`), a link (`LINK`) and `MERGED=true` for records added by a merge sector.
+vernacular names (`VERN`), distributions with a standard area code (`DIST`), a link (`LINK`), the name type (`NT`) of names that are not parsed and `MERGED=true` for records added by a merge sector.
 Remarks follow as a `#` comment:
 
 ```

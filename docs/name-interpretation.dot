@@ -15,16 +15,19 @@ digraph names {
   tt    [label=<<b>TextTree</b><br/>name line>, fillcolor="#dbe8f5", color="#3d6a99"]
   { rank=same; coldp; dwca; tt }
 
-  columns [label=<<b>Read the name columns</b><br/>scientific name · authorship · rank · code · status<br/>name atoms · author atoms · notho · original spelling>]
+  columns [label=<<b>Read the name columns</b><br/>scientific name · authorship · rank · code · status · type<br/>name atoms · author atoms · notho · original spelling>]
   settings [label=<<b>Dataset settings</b><br/>nomenclatural code<br/>prefer name atoms<br/>dont infer ranks<br/>epithet add hyphen<br/>extinct>,
             shape=note, style="filled", fillcolor="#fdf6e3", color="#b38f2e"]
+
+  declared [label=<Declared type<br/>not parsable?>, shape=diamond, style="filled",
+            fillcolor="#fff4d6", color="#b38f2e", margin="0.05,0.05"]
 
   useatoms [label=<Complete name atoms,<br/>and atoms preferred or<br/>no scientific name?>, shape=diamond, style="filled",
             fillcolor="#fff4d6", color="#b38f2e", margin="0.05,0.05"]
 
   atoms   [label=<<b>Rebuild the name from its atoms</b><br/>† extinct · × hybrid sign<br/>epithets cleaned>]
   sciname [label=<<b>Take the scientific name</b><br/>as given>]
-  line    [label=<<b>Take the name line</b><br/>[rank] · CODE inherited<br/>from the parent>]
+  line    [label=<<b>Take the name line</b><br/>[rank] · CODE inherited<br/>from the parent · NT>]
 
   parser [label=<<b>NAME PARSER</b><br/>name and authorship parsed together<br/><font point-size="10">name type · parts · rank · code · authors · years<br/>† · signs of doubt · nomenclatural and taxonomic notes</font>>,
           fillcolor="#dcefe2", color="#3c8c5a", penwidth=1.8]
@@ -37,10 +40,13 @@ digraph names {
 
   coldp -> columns
   dwca  -> columns
-  columns -> useatoms
+  columns -> declared
+  declared -> useatoms [label=" no"]
+  declared -> name     [label=" yes, kept\n as given"]
   useatoms -> atoms   [label=" yes"]
   useatoms -> sciname [label=" no"]
   tt -> line
+  line -> name [label=" NT not\n parsable", style=dashed]
   atoms   -> parser [label=" with the\n authorship"]
   sciname -> parser [label=" with the\n authorship"]
   line    -> parser
