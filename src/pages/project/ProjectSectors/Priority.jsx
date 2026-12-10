@@ -77,7 +77,7 @@ const SectorPriority = ({ projectKey, location, addError, user }) => {
       render: (text, record) => (!isNaN(text) ? text : "Not set"),
       width: 75,
     },
-    ...getColumns(projectKey).filter((c) => c?.title !== "Mode"),
+    ...getColumns(projectKey),
   ];
 
   if (Auth.canEditDataset({ key: projectKey }, user)) {
@@ -153,7 +153,8 @@ const SectorPriority = ({ projectKey, location, addError, user }) => {
   const getData = () => {
     setLoading(true);
     const params = {
-      mode: "merge",
+      // a hierarchy sector is synced with the merge sectors, in the order of their priority
+      mode: ["merge", "hierarchy"],
       limit: PAGE_SIZE,
       ...qs.parse(_.get(location, "search", {})),
       datasetKey: projectKey,
@@ -164,7 +165,12 @@ const SectorPriority = ({ projectKey, location, addError, user }) => {
       .then(decorateWithDataset)
       .then((res) => {
         setLoading(false);
-        setData(_.get(res, "data.result") || []);
+        const sectors = _.get(res, "data.result") || [];
+        // the API lists sectors without a priority last, but a hierarchy sector without one is synced first
+        const first = sectors.filter(
+          (s) => s.mode === "hierarchy" && isNaN(parseInt(s.priority))
+        );
+        setData([...first, ...sectors.filter((s) => !first.includes(s))]);
         setPagination({
           pageSize: Number(_.get(res, "data.limit") || PAGE_SIZE),
           current:
@@ -208,8 +214,13 @@ const SectorPriority = ({ projectKey, location, addError, user }) => {
           <h2>Change sector priority by dragging rows in this table</h2>
         )}
         {!Auth.canEditDataset({ key: projectKey }, user) && (
-          <h2>Prioritazation of merge sectors</h2>
+          <h2>Priority of merge and hierarchy sectors</h2>
         )}
+        <p>
+          Attach and union sectors are always synced first. A hierarchy sector
+          without a priority is synced right after them and before all merge
+          sectors.
+        </p>
         <ReactDragListView {...dragProps}>
           <Table
             size="small"
