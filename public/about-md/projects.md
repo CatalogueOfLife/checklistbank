@@ -77,6 +77,7 @@ A sector can be limited to only parts of its source with **settings**, e.g.:
 - names without certain nomenclatural statuses or issues
 - a nomenclatural code forced onto all names
 - whether the authorship of matching names is updated (hierarchy sectors)
+- whether a hierarchy sector copies the synonyms of its source, and whether it folds autonyms the project lacks into their species
 
 Settings can be given on a sector, but are best managed for many sectors at once as **sector profiles** (_Profiles_ tab of the sectors).
 A profile applies to all sectors it selects, e.g. all merge sectors, all sectors from datasets of a given type or of a GBIF publisher.

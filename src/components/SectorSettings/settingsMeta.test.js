@@ -14,16 +14,18 @@ import {
 } from "./settingsMeta";
 
 describe("SETTINGS", () => {
-  it("lists the 15 settings sectors and profiles share", () => {
+  it("lists the 17 settings sectors and profiles share", () => {
     expect(SETTINGS.map((s) => s.name).sort()).toEqual([
       "authorshipUpdate",
       "blockedNamePatterns",
       "blockedNames",
       "code",
       "copyAccordingTo",
+      "copySynonyms",
       "createImplicitNames",
       "entities",
       "extinctFilter",
+      "foldAutonyms",
       "issueExclusion",
       "nameFilter",
       "nameStatusExclusion",
@@ -46,6 +48,8 @@ describe("SETTINGS", () => {
 });
 
 describe("appliesTo", () => {
+  const HIERARCHY_ONLY = ["authorshipUpdate", "copySynonyms", "foldAutonyms"];
+
   it("shows the blocklists for every tree sync and when no mode is given", () => {
     const s = settingByName.blockedNames;
     expect(appliesTo(s, ["attach"])).toBe(true);
@@ -57,14 +61,17 @@ describe("appliesTo", () => {
     expect(appliesTo(s, ["hierarchy"])).toBe(false);
   });
 
-  it("leaves hierarchy sectors authorshipUpdate only", () => {
-    expect(SETTINGS.filter((s) => appliesTo(s, ["hierarchy"])).map((s) => s.name)).toEqual(["authorshipUpdate"]);
-    expect(appliesTo(settingByName.authorshipUpdate, ["merge"])).toBe(false);
+  it("leaves hierarchy sectors authorshipUpdate, copySynonyms and foldAutonyms only", () => {
+    expect(SETTINGS.filter((s) => appliesTo(s, ["hierarchy"])).map((s) => s.name)).toEqual(HIERARCHY_ONLY);
+    for (const name of HIERARCHY_ONLY) {
+      expect(appliesTo(settingByName[name], ["merge"])).toBe(false);
+      expect(appliesTo(settingByName[name], [])).toBe(true);
+    }
   });
 
   it("shows every other setting for every tree sync", () => {
     for (const mode of ["attach", "union", "merge"]) {
-      expect(SETTINGS.filter((s) => !appliesTo(s, [mode])).map((s) => s.name)).toEqual(["authorshipUpdate"]);
+      expect(SETTINGS.filter((s) => !appliesTo(s, [mode])).map((s) => s.name)).toEqual(HIERARCHY_ONLY);
     }
   });
 });

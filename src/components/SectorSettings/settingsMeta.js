@@ -1,7 +1,8 @@
-// The tree syncs. A hierarchy sync applies none of the filters and only reads authorshipUpdate.
+// The tree syncs. A hierarchy sync applies none of the filters and only reads authorshipUpdate,
+// copySynonyms and foldAutonyms.
 const TREE_SYNCS = ["attach", "union", "merge"];
 
-// The 15 sync settings sectors and sector profiles share, with identical JSON names.
+// The 17 sync settings sectors and sector profiles share, with identical JSON names.
 // See docs/SECTOR-SETTINGS.md in the backend repo: nearest level wins for scalars and allow-lists,
 // the blocklists (union) add up over all levels. modes limits a setting to some sector modes.
 export const SETTINGS = [
@@ -29,6 +30,10 @@ export const SETTINGS = [
     help: "Create implicit genera and species" },
   { name: "authorshipUpdate", label: "Authorship update", kind: "enum", group: "data", modes: ["hierarchy"],
     help: "Copy the source authorship onto matched names" },
+  { name: "copySynonyms", label: "Copy synonyms", kind: "bool", group: "data", modes: ["hierarchy"],
+    help: "Copy the synonyms the source has for the taxa it shares with the project" },
+  { name: "foldAutonyms", label: "Fold autonyms", kind: "bool", group: "data", modes: ["hierarchy"],
+    help: "An autonym the project does not have is folded into its species, which gets its synonyms. A name of infraspecific rank in the project still brings the autonym" },
   { name: "issueExclusion", label: "Issue exclusion", kind: "enums", group: "blocklist", union: true,
     modes: TREE_SYNCS, help: "Names whose source record carries one of these issues are not synced" },
   { name: "blockedNames", label: "Blocked names", kind: "lines", group: "blocklist", union: true,
