@@ -1,6 +1,7 @@
 import { useState } from "react";
 import axios from "axios";
 import config from "../config";
+import { archiveUploadHeaders } from "../api/upload";
 
 import { Upload, App, Button, Popover } from "antd";
 import ErrorMsg from "../components/ErrorMsg";
@@ -18,18 +19,11 @@ const ArchiveUpload = ({ datasetKey, onSuccess, style }) => {
   const [percent, setPercent] = useState(null);
 
   const customRequest = ({ file, action, onSuccess: done, onError }) => {
-    const headers = {
-      "content-type": file.type,
-      "X-File-Name": file.name,
-    };
-    if (!headers["content-type"] && file.name.endsWith(".tree")) {
-      headers["content-type"] = "text/plain";
-    }
     setError(null);
     setPercent(0);
     return axios
       .post(action, file, {
-        headers,
+        headers: archiveUploadHeaders(file),
         onUploadProgress: (e) => {
           if (e.total) setPercent(Math.round((e.loaded * 100) / e.total));
         },

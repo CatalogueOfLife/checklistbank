@@ -10,6 +10,7 @@ import PageContent from "../../components/PageContent";
 import ToolHeader from "./ToolHeader";
 import axios from "axios";
 import config from "../../config";
+import { archiveUploadHeaders } from "../../api/upload";
 
 const FormItem = Form.Item;
 const { TextArea } = Input;
@@ -18,18 +19,18 @@ const { TextArea } = Input;
 const ArchiveValidator = () => {
   const [submissionError, setSubmissionError] = useState(null);
 
+  // sent like an import upload, so the API knows a single data file by its name (#1771)
   const customRequest = (options) => {
-    const reqConfig = {
-      headers: {
-        "Content-Type": "application/octet-stream",
-      },
-    };
+    setSubmissionError(null);
     return axios
-      .post(options.action, options.file, reqConfig)
+      .post(options.action, options.file, {
+        headers: archiveUploadHeaders(options.file),
+      })
       .then((res) => {
         options.onSuccess(res.data, options.file);
       })
       .catch((err) => {
+        options.onError(err);
         setSubmissionError(err);
       });
   };
@@ -82,13 +83,17 @@ const ArchiveValidator = () => {
 
         <h2>How it works</h2>
         <p>
-          You can upload any archive file format supported by ChecklistBank to validate and preview it's data which includes:
-          <ol>
-            <li>ColDP</li>
-            <li>DwC Archives</li>
-            <li>TextTree</li>
-          </ol>
-          All archives need to be a single, zipped file.
+          You can upload any data format supported by ChecklistBank to validate and preview its data, which includes:
+        </p>
+        <ol>
+          <li>ColDP</li>
+          <li>DwC Archives</li>
+          <li>TextTree</li>
+        </ol>
+        <p>
+          Upload an archive as a single zip or gzip file. A format made of one file can also be uploaded on its own,
+          like a TextTree or a ColDP NameUsage.csv. Keep the name of such a file, it tells ChecklistBank what the file
+          holds. Excel spreadsheets work too: each sheet is read as a file named like the sheet, e.g. NameUsage.
         </p>
         <p>
           Once uploaded ChecklistBank will interpret your archive just as it does in a regular import.
