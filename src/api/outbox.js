@@ -34,6 +34,26 @@ export const retryOutbox = (id) =>
 export const deleteOutbox = (id) =>
   axios.delete(`${config.dataApi}admin/outbox/${id}`);
 
+/**
+ * Runs all commands of a type and status right away, with their attempts
+ * reset; without type or status, those of every type or status. Running
+ * commands are left alone. Resolves to the number of commands retried.
+ */
+export const retryOutboxAll = ({ type, status } = {}) =>
+  axios
+    .post(`${config.dataApi}admin/outbox/retry?${qs.stringify({ type, status })}`)
+    .then(({ data }) => data);
+
+/**
+ * Removes all commands of a type and status for good; without type or status,
+ * those of every type or status. Running commands are left alone. Resolves to
+ * the number of commands deleted.
+ */
+export const deleteOutboxAll = ({ type, status } = {}) =>
+  axios
+    .delete(`${config.dataApi}admin/outbox?${qs.stringify({ type, status })}`)
+    .then(({ data }) => data);
+
 export const getOutboxVocab = (name) =>
   axios
     .get(`${config.dataApi}vocab/${name}`)

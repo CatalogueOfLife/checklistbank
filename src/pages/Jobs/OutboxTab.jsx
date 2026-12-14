@@ -20,6 +20,8 @@ import {
   getOutbox,
   retryOutbox,
   deleteOutbox,
+  retryOutboxAll,
+  deleteOutboxAll,
   getOutboxVocab,
 } from "../../api/outbox";
 import { decorateJobs } from "./decorate";
@@ -33,6 +35,12 @@ const STATUS_COLOR = { pending: "orange", running: "blue", failed: "red" };
 const norm = (v) => (v ? String(v).toLowerCase().replace(/_/g, " ") : v);
 
 const dt = (v) => formatTime(v, "lll");
+
+/** "449 failed doi commands", the commands the filter selects */
+const describe = (total, { type, status } = {}) =>
+  [total, status, type, total === 1 ? "command" : "commands"]
+    .filter((x) => x !== undefined && x !== null)
+    .join(" ");
 
 /**
  * The key of a command says what it is about, in a form that depends on its
@@ -89,7 +97,9 @@ const OutboxDetail = ({ entry }) => (
  * The backend outbox: durable commands that must run exactly once, like
  * DataCite calls, sector deletions, the work after a release is published and
  * GBIF registry updates. Succeeded commands are deleted, so this only ever
- * shows what is still waiting, running or has failed. Admin only.
+ * shows what is still waiting, running or has failed. Commands can be retried
+ * or deleted one by one, or all those the type and status filter selects at
+ * once; running commands are left alone. Admin only.
  */
 const OutboxTab = () => {
   const { message } = App.useApp();
@@ -150,6 +160,29 @@ const OutboxTab = () => {
       load();
     }
   };
+
+  // all commands the filter selects, skipping running ones
+  const actAll = async (key, fn, verb) => {
+    setBusy(key);
+    try {
+      const n = await fn(filter);
+      message.success(`${verb} ${n} ${n === 1 ? "command" : "commands"}`);
+    } catch (err) {
+      setError(err);
+    } finally {
+      setBusy(null);
+      // a delete can leave the current page empty: go back to the first
+      if (fn === deleteOutboxAll && page.offset > 0) {
+        setPage({ ...page, offset: 0 });
+      } else {
+        load();
+      }
+    }
+  };
+
+  // nothing to do when the table is empty or only lists running commands
+  const noBulk = !data.total || norm(filter.status) === "running";
+  const selected = describe(data.total, filter);
 
   const setFilterValue = (key, value) => {
     setFilter({ ...filter, [key]: value || undefined });
@@ -294,6 +327,38 @@ const OutboxTab = () => {
         <Button icon={<ReloadOutlined />} onClick={load}>
           Refresh
         </Button>
+        <Popconfirm
+          title={`Retry all ${selected} now?`}
+          description="Running commands are left alone."
+          okText="Retry"
+          disabled={noBulk}
+          onConfirm={() => actAll("retry-all", retryOutboxAll, "Retrying")}
+        >
+          <Button
+            icon={<RedoOutlined />}
+            disabled={noBulk}
+            loading={busy === "retry-all"}
+          >
+            Retry all
+          </Button>
+        </Popconfirm>
+        <Popconfirm
+          title={`Delete all ${selected} for good?`}
+          description="Running commands are left alone."
+          okText="Delete"
+          okButtonProps={{ danger: true }}
+          disabled={noBulk}
+          onConfirm={() => actAll("delete-all", deleteOutboxAll, "Deleted")}
+        >
+          <Button
+            danger
+            icon={<DeleteOutlined />}
+            disabled={noBulk}
+            loading={busy === "delete-all"}
+          >
+            Delete all
+          </Button>
+        </Popconfirm>
       </Space>
       <Table
         size="small"
