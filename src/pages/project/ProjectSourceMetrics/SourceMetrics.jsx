@@ -12,7 +12,6 @@ import {
   Select,
   Switch,
   Tooltip,
-  Checkbox,
 } from "antd";
 import {
   ArrowUpOutlined,
@@ -25,7 +24,9 @@ import history from "../../../history";
 import withContext from "../../../components/hoc/withContext";
 import TaxonomicCoverage from "./TaxonomicCoverage";
 import Links from "./Links";
+import { MergedToggle } from "col-browser/markers";
 import MergedDataBadge from "../../../components/MergedDataBadge";
+import { MARKER_COLOR } from "../../../components/markerColor";
 import _ from "lodash";
 
 const formItemLayout = {
@@ -610,10 +611,10 @@ const SourceMetrics = ({
       <div>
         {origin === "xrelease" && (
           <div style={{ marginBottom: "8px" }}>
-            Include merged sources <MergedDataBadge />{" "}
-            <Checkbox
+            <MergedToggle
               checked={showMerged}
-              onChange={({ target: { checked } }) => setShowMerged(checked)}
+              onChange={setShowMerged}
+              color={MARKER_COLOR}
             />
           </div>
         )}

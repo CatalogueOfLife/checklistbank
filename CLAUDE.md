@@ -119,7 +119,7 @@ Major route groups:
 ### Markers next to names (col-browser/markers)
 
 - The merged icon and the "prov." pill are col-browser's `MergedIcon` and `ProvisionalPill`, the same as on the COL portal. Change their shape or size there. Here they take the darker link blue from `src/components/markerColor.js`; the portal uses the teal of its own links.
-- `MergedDataBadge` wraps the icon with the popover that names the source.
+- `MergedDataBadge` wraps the icon with the popover that names the source. `MergedToggle`, also from col-browser, is the switch to include merged sources.
 
 ### Area shapes and the EEZ variant
 
