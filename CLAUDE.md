@@ -116,6 +116,11 @@ Major route groups:
 - `src/colBrowser.js`, imported first in `main.jsx`, points col-browser at this environment's `dataApi` and `gbifApi`. `src/maplibre.js` sets MapLibre's worker URL, which col-browser's map needs too, and gives the base map: `basemapStyle` in `env.json` if set, otherwise col-browser's bundled style of its own release.
 - The taxon map shows GBIF occurrences only for taxa GBIF knows: in COL releases and extended releases the taxon id is GBIF's key in the COL checklist; elsewhere a `col:` identifier gives it (`gbifTaxonKey.js`).
 
+### Markers next to names (col-browser/markers)
+
+- The merged icon and the "prov." pill are col-browser's `MergedIcon` and `ProvisionalPill`, the same as on the COL portal. Change their shape or size there. Here they take the darker link blue from `src/components/markerColor.js`; the portal uses the teal of its own links.
+- `MergedDataBadge` wraps the icon with the popover that names the source.
+
 ### Area shapes and the EEZ variant
 
 - Shapes load through `fetchShape` and `shapeUrl` from `col-browser/map`, with plain `fetch` and a cache per URL.

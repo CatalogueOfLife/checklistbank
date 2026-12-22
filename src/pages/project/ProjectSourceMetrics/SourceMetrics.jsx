@@ -608,16 +608,16 @@ const SourceMetrics = ({
   return (
     <>
       <div>
+        {origin === "xrelease" && (
+          <div style={{ marginBottom: "8px" }}>
+            Include merged sources <MergedDataBadge />{" "}
+            <Checkbox
+              checked={showMerged}
+              onChange={({ target: { checked } }) => setShowMerged(checked)}
+            />
+          </div>
+        )}
         <Row>
-          {origin === "xrelease" && (
-            <Col md={2} sm={24}>
-              Include <MergedDataBadge />{" "}
-              <Checkbox
-                checked={showMerged}
-                onChange={({ target: { checked } }) => setShowMerged(checked)}
-              />
-            </Col>
-          )}
           <Col md={10} sm={24}>
             <Form.Item
               {...formItemLayout}

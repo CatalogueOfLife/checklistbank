@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { SyncOutlined, WarningFilled, CopyOutlined } from "@ant-design/icons";
+import { ProvisionalPill } from "col-browser/markers";
 import MergedDataBadge from "../../../components/MergedDataBadge";
-import { App, Tag, Popconfirm, Button, Popover, Tooltip } from "antd";
+import { MARKER_COLOR } from "../../../components/markerColor";
+import { App, Popconfirm, Button, Popover, Tooltip } from "antd";
 import { NavLink } from "react-router-dom";
 import withRouter from "../../../withRouter";
 import PopconfirmMultiOption from "../../../components/PopconfirmMultiOption";
@@ -30,7 +32,6 @@ const ColTreeNode = (props) => {
     taxon: { sector, datasetSectors, sourceDatasetKeys },
     treeType,
     isUpdating,
-    getTaxonomicStatusColor,
     projectKey,
     dataset,
     reloadSelfAndSiblings,
@@ -499,12 +500,7 @@ const ColTreeNode = (props) => {
                       <>
                         {" "}
                         •{" "}
-                        <Tag
-                          color={getTaxonomicStatusColor(taxon.status)}
-                          style={{ marginRight: 0 }}
-                        >
-                          prov.
-                        </Tag>
+                        <ProvisionalPill color={MARKER_COLOR} />
                       </>
                     )}
                   </Popconfirm>
@@ -576,12 +572,7 @@ const ColTreeNode = (props) => {
                         <>
                           {" "}
                           •{" "}
-                          <Tag
-                            color={getTaxonomicStatusColor(taxon.status)}
-                            style={{ marginRight: 0 }}
-                          >
-                            prov.
-                          </Tag>
+                          <ProvisionalPill color={MARKER_COLOR} />
                         </>
                       )}
                       {taxon.datasetKey === projectKey &&
@@ -675,12 +666,7 @@ const ColTreeNode = (props) => {
                     <>
                       {" "}
                       •{" "}
-                      <Tag
-                        color={getTaxonomicStatusColor(taxon.status)}
-                        style={{ marginRight: 0 }}
-                      >
-                        prov.
-                      </Tag>
+                      <ProvisionalPill color={MARKER_COLOR} />
                     </>
                   )}
                   {(sector || hasDatasetSectors) && <span> • </span>}
@@ -729,12 +715,10 @@ const ColTreeNode = (props) => {
 };
 
 const mapContextToProps = ({
-  getTaxonomicStatusColor,
   projectKey,
   addError,
   rank,
 }) => ({
-  getTaxonomicStatusColor,
   projectKey,
   addError,
   rank,

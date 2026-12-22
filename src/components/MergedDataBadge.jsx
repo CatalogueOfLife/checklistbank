@@ -3,6 +3,8 @@ import { Tag, Popover } from "antd";
 import axios from "axios";
 import config from "../config";
 import { NavLink } from "react-router-dom";
+import { MergedIcon } from "col-browser/markers";
+import { MARKER_COLOR } from "./markerColor";
 import { HOMOTYPIC_GROUPER_USER_KEY } from "./HomotypicGroupingBadge";
 const createdByAlgorithm = {
   [HOMOTYPIC_GROUPER_USER_KEY]: "The data was created by the homotypic grouping algorithm",
@@ -204,42 +206,28 @@ const MergedDataBadge = ({
         placement={popoverPlacement || "right"}
         onOpenChange={setOpen}
       >
-        <Tag
-          color="purple"
-          style={{
-            cursor: "pointer",
-            fontFamily: "monospace",
-            fontSize: "8px",
-            fontWeight: 900,
-            padding: "2px",
-            lineHeight: "8px",
-            verticalAlign: "middle",
-            marginRight: "2px",
-            ...style,
+        <span
+          role="button"
+          tabIndex={0}
+          style={{ cursor: "pointer", marginRight: "2px", ...style }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              e.stopPropagation();
+              e.currentTarget.click();
+            }
           }}
         >
-          XR
-        </Tag>
+          <MergedIcon color={MARKER_COLOR} />
+        </span>
       </Popover>
     </div>
   ) : (
     <div style={{ display: "inline" }}>
       {" "}
-      <Tag
-        color="purple"
-        style={{
-          fontFamily: "monospace",
-          fontSize: "8px",
-          fontWeight: 900,
-          padding: "2px",
-          lineHeight: "8px",
-          verticalAlign: "middle",
-          marginRight: "2px",
-          ...style,
-        }}
-      >
-        XR
-      </Tag>
+      <span style={{ marginRight: "2px", ...style }}>
+        <MergedIcon color={MARKER_COLOR} />
+      </span>
     </div>
   );
 };
