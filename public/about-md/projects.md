@@ -191,4 +191,4 @@ while the annual releases, accessible as e.g. [`COL2025`](/dataset/COL2025), are
 
 ## Further reading
 
-The GBIF [project tutorial](https://docs.gbif.org/course-checklistbank-project/) walks through building a project step by step.
+This Catalogue of Life [project tutorial](https://docs.gbif.org/course-checklistbank-project/) walks through building a project step by step.
